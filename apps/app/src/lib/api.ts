@@ -1,0 +1,64 @@
+import type {
+  ApiErrorBody,
+  ApiErrorCode,
+  AuthResponse,
+  HouseholdDto,
+  MeResponse,
+} from "@aislo/shared";
+
+/**
+ * Im Produktivbetrieb liefert derselbe Server App und API aus, daher
+ * reicht ein relativer Pfad. In der Entwicklung (Expo-Dev-Server auf
+ * Port 8081) zeigt EXPO_PUBLIC_API_URL auf den API-Server.
+ */
+const BASE_URL = process.env.EXPO_PUBLIC_API_URL ?? "";
+
+export class ApiError extends Error {
+  constructor(
+    readonly status: number,
+    readonly code: ApiErrorCode | "network_error",
+    message: string,
+    readonly fields: Record<string, string> = {},
+  ) {
+    super(message);
+  }
+}
+
+async function request<T>(method: string, path: string, body?: unknown): Promise<T> {
+  let res: Response;
+  try {
+    res = await fetch(`${BASE_URL}/api${path}`, {
+      method,
+      credentials: "include",
+      headers: body === undefined ? undefined : { "content-type": "application/json" },
+      body: body === undefined ? undefined : JSON.stringify(body),
+    });
+  } catch {
+    throw new ApiError(0, "network_error", "Keine Verbindung zum Server.");
+  }
+  if (res.status === 204) return undefined as T;
+  const data: unknown = await res.json().catch(() => null);
+  if (!res.ok) {
+    const err = (data as ApiErrorBody | null)?.error;
+    throw new ApiError(
+      res.status,
+      err?.code ?? "internal_error",
+      err?.message ?? `Fehler ${res.status}`,
+      err?.fields,
+    );
+  }
+  return data as T;
+}
+
+export const api = {
+  me: () => request<MeResponse>("GET", "/me"),
+  register: (input: { email: string; password: string; displayName: string }) =>
+    request<AuthResponse>("POST", "/auth/register", input),
+  login: (input: { email: string; password: string }) =>
+    request<AuthResponse>("POST", "/auth/login", input),
+  logout: () => request<void>("POST", "/auth/logout"),
+  createHousehold: (name: string) => request<HouseholdDto>("POST", "/households", { name }),
+  joinHousehold: (inviteCode: string) =>
+    request<HouseholdDto>("POST", "/households/join", { inviteCode }),
+  regenerateInviteCode: () => request<HouseholdDto>("POST", "/households/current/invite-code"),
+};

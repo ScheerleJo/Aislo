@@ -1,0 +1,8 @@
+node_modules/
+dist/
+.expo/
+web-build/
+*.tsbuildinfo
+.env
+.DS_Store
+coverage/

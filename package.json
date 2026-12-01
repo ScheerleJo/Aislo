@@ -1,0 +1,27 @@
+{
+  "name": "aislo",
+  "private": true,
+  "version": "0.1.0",
+  "description": "Einkaufsliste mit Rezept-Import und Ladenreihenfolge pro Filiale",
+  "workspaces": [
+    "packages/*",
+    "apps/*"
+  ],
+  "scripts": {
+    "build": "npm run build -w @aislo/shared && npm run build -w @aislo/server && npm run build -w @aislo/app",
+    "dev:server": "npm run dev -w @aislo/server",
+    "dev:app": "npm run dev -w @aislo/app",
+    "test": "npm run build -w @aislo/shared && npm test -w @aislo/server",
+    "typecheck": "npm run build -w @aislo/shared && npm run typecheck --workspaces --if-present"
+  },
+  "engines": {
+    "node": ">=22"
+  },
+  "devDependencies": {
+    "typescript": "~5.9.3"
+  },
+  "overrides": {
+    "react": "19.3.0",
+    "react-dom": "19.3.0"
+  }
+}

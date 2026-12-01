@@ -1,1 +1,102 @@
 # Aislo
+
+Einkaufsliste für den Haushalt: Liste frei schreiben, Rezepte importieren, und im
+Laden in der Reihenfolge des Laufwegs der jeweiligen Filiale abhaken.
+
+**Stand:** Meilenstein 1 (Grundgerüst): Accounts, Haushalt mit Einladungscode,
+Docker-Setup. Die Einkaufsliste folgt mit Meilenstein 2.
+
+## Aufbau
+
+```
+apps/server      API (Node, Fastify, Drizzle, Postgres); liefert auch die Web-App aus
+apps/app         App (Expo / React Native Web), läuft als Web-App, später nativ
+packages/shared  Gemeinsame Typen und Validierung (zod)
+```
+
+Ein Container enthält API und Web-App, daneben läuft Postgres. HTTPS übernimmt
+der vorhandene Reverse Proxy (Nginx Proxy Manager).
+
+## Betrieb auf dem eigenen Server (Proxmox)
+
+Voraussetzung: eine VM oder ein LXC-Container mit Docker und Docker Compose
+(bei LXC unter *Options → Features* „Nesting“ aktivieren).
+
+```bash
+git clone <repo-url> aislo && cd aislo
+cp .env.example .env
+# POSTGRES_PASSWORD in .env setzen, z. B. mit: openssl rand -base64 24
+docker compose up -d --build
+```
+
+Danach antwortet `http://<Server-IP>:3000/api/health` mit `{"ok":true}`.
+
+**Nginx Proxy Manager:** einen Proxy Host für eure Domain anlegen
+
+- Forward Hostname/IP: IP des Docker-Hosts, Port `3000` (bzw. `AISLO_PORT`)
+- *Websockets Support* einschalten (ab Meilenstein 2 für den Live-Sync nötig)
+- SSL: Let's-Encrypt-Zertifikat, *Force SSL* an. Ist die Domain nur intern
+  erreichbar, das Zertifikat per DNS-Challenge holen.
+
+Ein gültiges HTTPS-Zertifikat ist Pflicht: Die Session-Cookies sind `Secure`,
+und PWA-Installation und Offline-Modus funktionieren nur über HTTPS.
+
+**Twingate:** die Domain (bzw. die IP des Proxys) als Resource anlegen, damit sie
+auch unterwegs auflöst.
+
+**Nach dem Einrichten:** Wenn alle Accounts angelegt sind, in `.env`
+`ALLOW_REGISTRATION=false` setzen und `docker compose up -d` ausführen.
+Neue Haushaltsmitglieder brauchen dann vorübergehend wieder `true`.
+
+**Update:** `git pull && docker compose up -d --build`. Datenbank-Migrationen
+laufen beim Start automatisch.
+
+### Konfiguration (`.env`)
+
+| Variable | Standard | Bedeutung |
+| --- | --- | --- |
+| `POSTGRES_PASSWORD` | – (Pflicht) | Passwort der Datenbank |
+| `AISLO_PORT` | `3000` | Port auf dem Docker-Host |
+| `ALLOW_REGISTRATION` | `true` | Neue Accounts erlauben |
+| `COOKIE_SECURE` | `true` | Cookies nur über HTTPS; `false` nur zum Testen ohne HTTPS |
+| `LOG_LEVEL` | `info` | `debug` für mehr Details |
+
+## Entwicklung
+
+Voraussetzungen: Node 22, Docker (für Postgres).
+
+```bash
+npm install
+docker run -d --name aislo-dev-db -p 5432:5432 \
+  -e POSTGRES_USER=aislo -e POSTGRES_PASSWORD=aislo -e POSTGRES_DB=aislo postgres:17-alpine
+cp apps/server/.env.example apps/server/.env
+
+npm run build -w @aislo/shared
+npm run dev:server                                         # API auf :3000
+EXPO_PUBLIC_API_URL=http://localhost:3000 npm run dev:app  # App auf :8081
+```
+
+| Befehl | Zweck |
+| --- | --- |
+| `npm test` | Server-Tests (laufen gegen PGlite, keine Datenbank nötig) |
+| `npm run typecheck` | TypeScript in allen Paketen |
+| `npm run build` | Shared, Server-Bundle und Web-App bauen |
+| `npm run db:generate -w @aislo/server` | Migration aus `src/db/schema.ts` erzeugen |
+
+## API (Meilenstein 1)
+
+| Methode | Pfad | Zweck |
+| --- | --- | --- |
+| `POST` | `/api/auth/register` | Account anlegen und anmelden |
+| `POST` | `/api/auth/login` | Anmelden |
+| `POST` | `/api/auth/logout` | Abmelden |
+| `GET` | `/api/me` | Aktueller Nutzer und Haushalt |
+| `POST` | `/api/households` | Haushalt anlegen |
+| `POST` | `/api/households/join` | Mit Einladungscode beitreten |
+| `GET` | `/api/households/current` | Haushalt mit Mitgliedern |
+| `POST` | `/api/households/current/invite-code` | Neuen Einladungscode erzeugen (nur owner) |
+
+Die Anmeldung läuft über ein httpOnly-Session-Cookie. Native Apps können
+alternativ das Token aus der Login-Antwort als `Authorization: Bearer` senden.
+Passwörter werden mit Argon2id gehasht, Login und Beitritt sind auf
+10 Versuche pro Minute begrenzt.

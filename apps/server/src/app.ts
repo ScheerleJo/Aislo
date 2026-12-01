@@ -5,12 +5,22 @@ import cookie from "@fastify/cookie";
 import cors from "@fastify/cors";
 import rateLimit from "@fastify/rate-limit";
 import fastifyStatic from "@fastify/static";
+import websocket from "@fastify/websocket";
 import type { Config } from "./config.js";
 import type { Db } from "./db/index.js";
 import { notFoundBody, registerErrorHandling } from "./errors.js";
 import { registerAuth } from "./auth/plugin.js";
 import { authRoutes } from "./routes/auth.js";
 import { householdRoutes } from "./routes/households.js";
+import { listRoutes } from "./routes/list.js";
+import { wsRoutes } from "./routes/ws.js";
+import { Realtime } from "./realtime.js";
+
+declare module "fastify" {
+  interface FastifyInstance {
+    realtime: Realtime;
+  }
+}
 
 export async function buildApp(db: Db, config: Config, opts: FastifyServerOptions = {}) {
   const app = Fastify({
@@ -25,14 +35,24 @@ export async function buildApp(db: Db, config: Config, opts: FastifyServerOption
   if (config.CORS_ORIGINS.length > 0) {
     await app.register(cors, { origin: config.CORS_ORIGINS, credentials: true });
   }
-  await app.register(rateLimit, { max: 300, timeWindow: "1 minute" });
+  await app.register(rateLimit, {
+    max: 300,
+    timeWindow: "1 minute",
+    keyGenerator: (request) => request.ip ?? "unknown",
+  });
+  await app.register(websocket);
   registerAuth(app, db, config);
+  const realtime = new Realtime();
+  app.decorate("realtime", realtime);
+  app.addHook("onClose", async () => realtime.closeAll());
 
   await app.register(
     async (api) => {
       api.get("/health", async () => ({ ok: true }));
       await api.register(authRoutes(db, config));
       await api.register(householdRoutes(db));
+      await api.register(listRoutes(db, realtime));
+      await api.register(wsRoutes(db, config, realtime));
     },
     { prefix: "/api" },
   );

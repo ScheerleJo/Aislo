@@ -1,9 +1,14 @@
 import type {
+  AddItemResponse,
   ApiErrorBody,
   ApiErrorCode,
   AuthResponse,
   HouseholdDto,
+  ListItemDto,
+  ListResponse,
   MeResponse,
+  ProductDto,
+  UpdateItemRequest,
 } from "@aislo/shared";
 
 /**
@@ -61,4 +66,19 @@ export const api = {
   joinHousehold: (inviteCode: string) =>
     request<HouseholdDto>("POST", "/households/join", { inviteCode }),
   regenerateInviteCode: () => request<HouseholdDto>("POST", "/households/current/invite-code"),
+  list: () => request<ListResponse>("GET", "/list"),
+  products: () => request<ProductDto[]>("GET", "/products"),
+  addItem: (input: { id: string; text: string }) =>
+    request<AddItemResponse>("POST", "/list/items", input),
+  updateItem: (id: string, update: UpdateItemRequest) =>
+    request<ListItemDto>("PATCH", `/list/items/${id}`, update),
+  deleteItem: (id: string) => request<void>("DELETE", `/list/items/${id}`),
+  clearChecked: () => request<{ removed: number }>("POST", "/list/clear-checked"),
 };
+
+/** WebSocket-Adresse passend zur API (wss:// hinter HTTPS). */
+export function websocketUrl(): string {
+  const base =
+    BASE_URL || (typeof window !== "undefined" ? window.location.origin : "http://localhost:3000");
+  return `${base.replace(/^http/, "ws")}/api/ws`;
+}

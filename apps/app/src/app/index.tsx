@@ -1,96 +1,183 @@
-import * as Clipboard from "expo-clipboard";
+import { CATEGORIES, categoryOrder, type ListItemDto } from "@aislo/shared";
 import { Redirect, router } from "expo-router";
-import { useState } from "react";
-import { Text, View } from "react-native";
-import { api, ApiError } from "../lib/api";
-import { useMe, useSessionMutation } from "../lib/session";
-import { Body, Button, Card, ErrorBanner, Loading, Screen, Title } from "../ui/components";
+import { useMemo, useState } from "react";
+import { Pressable, StyleSheet, Text, View } from "react-native";
+import { AddBar } from "../features/AddBar";
+import { EditItemSheet } from "../features/EditItemSheet";
+import { ItemRow } from "../features/ItemRow";
+import { ApiError } from "../lib/api";
+import {
+  useAddItem,
+  useClearChecked,
+  useDeleteItem,
+  useList,
+  useLiveSync,
+  useProducts,
+  useUpdateItem,
+  type SyncStatus,
+} from "../lib/list";
+import { useMe } from "../lib/session";
+import { Body, Button, ErrorBanner, Loading, Screen } from "../ui/components";
 import { space, useTheme } from "../ui/theme";
 
-export default function HomeScreen() {
-  const me = useMe();
+function groupByCategory(items: ListItemDto[]) {
+  const groups = new Map<string, ListItemDto[]>();
+  for (const item of items) {
+    const list = groups.get(item.categoryId) ?? [];
+    list.push(item);
+    groups.set(item.categoryId, list);
+  }
+  return [...groups.entries()]
+    .sort(([a], [b]) => categoryOrder(a) - categoryOrder(b))
+    .map(([id, entries]) => ({
+      id,
+      name: CATEGORIES.find((c) => c.id === id)?.name ?? "Sonstiges",
+      items: entries,
+    }));
+}
+
+function SyncBadge({ status }: { status: SyncStatus }) {
   const t = useTheme();
-  const [copied, setCopied] = useState(false);
-  const logout = useSessionMutation(api.logout);
-  const regenerate = useSessionMutation(api.regenerateInviteCode);
+  const label = { live: "Live", connecting: "Verbinde …", offline: "Getrennt" }[status];
+  const color = status === "live" ? t.accent : status === "offline" ? t.danger : t.textMuted;
+  return (
+    <View style={styles.badge} aria-label={`Synchronisierung: ${label}`}>
+      <View style={[styles.dot, { backgroundColor: color }]} />
+      <Text style={{ color: t.textMuted, fontSize: 13 }}>{label}</Text>
+    </View>
+  );
+}
+
+export default function ListScreen() {
+  const t = useTheme();
+  const me = useMe();
+  const hasHousehold = Boolean(me.data?.household);
+  const list = useList();
+  const products = useProducts();
+  const sync = useLiveSync(hasHousehold);
+  const add = useAddItem();
+  const update = useUpdateItem();
+  const remove = useDeleteItem();
+  const clear = useClearChecked();
+  const [editing, setEditing] = useState<ListItemDto | null>(null);
+  const [showDone, setShowDone] = useState(false);
+
+  const items = list.data?.items ?? [];
+  const open = useMemo(() => groupByCategory(items.filter((i) => !i.checked)), [items]);
+  const done = useMemo(
+    () => items.filter((i) => i.checked).sort((a, b) => (b.checkedAt ?? "").localeCompare(a.checkedAt ?? "")),
+    [items],
+  );
 
   if (me.isPending) return <Loading />;
-  if (me.isError) {
-    return (
-      <Screen centered>
-        <ErrorBanner
-          message={me.error instanceof ApiError ? me.error.message : "Unbekannter Fehler."}
-        />
-        <Button title="Erneut versuchen" onPress={() => me.refetch()} />
-      </Screen>
-    );
-  }
   if (me.data === null) return <Redirect href="/login" />;
-  const { user, household } = me.data;
-  if (!household) return <Redirect href="/haushalt" />;
+  if (me.data && !me.data.household) return <Redirect href="/haushalt" />;
 
-  const copy = async () => {
-    await Clipboard.setStringAsync(household.inviteCode);
-    setCopied(true);
-    setTimeout(() => setCopied(false), 2000);
-  };
+  const mutationError = [add, update, remove, clear].find((m) => m.isError)?.error;
+  const errorMessage =
+    mutationError instanceof ApiError
+      ? `Das hat nicht geklappt: ${mutationError.message}`
+      : list.error instanceof ApiError
+        ? list.error.message
+        : null;
+  const openCount = items.length - done.length;
 
   return (
     <Screen>
-      <Title>Hallo {user.displayName}</Title>
-
-      <Card>
-        <Body>Einkaufsliste</Body>
-        <Body muted>Die Liste kommt mit Meilenstein 2.</Body>
-      </Card>
-
-      <Card>
-        <Body>{household.name}</Body>
-        <View style={{ gap: space.xs }}>
-          {household.members.map((m) => (
-            <Body key={m.userId} muted>
-              {m.displayName}
-              {m.role === "owner" ? " (hat den Haushalt angelegt)" : ""}
-            </Body>
-          ))}
-        </View>
-        <View
-          style={{
-            backgroundColor: t.accentSoft,
-            borderRadius: 12,
-            padding: space.md,
-            gap: space.xs,
-            marginTop: space.sm,
-          }}
-        >
-          <Text style={{ color: t.textMuted, fontSize: 14 }}>Einladungscode</Text>
-          <Text
-            selectable
-            style={{ color: t.text, fontSize: 28, fontWeight: "700", letterSpacing: 2 }}
-          >
-            {household.inviteCode}
+      <View style={styles.header}>
+        <View style={{ flex: 1 }}>
+          <Text style={{ color: t.text, fontSize: 28, fontWeight: "700" }}>Einkaufsliste</Text>
+          <Text style={{ color: t.textMuted, fontSize: 15 }}>
+            {me.data?.household?.name} · {openCount} offen
           </Text>
         </View>
-        <Button
-          title={copied ? "Kopiert" : "Code kopieren"}
-          variant="secondary"
-          onPress={copy}
-        />
-        {household.role === "owner" ? (
-          <Button
-            title="Neuen Code erzeugen (alter wird ungültig)"
-            variant="link"
-            onPress={() => regenerate.mutate(undefined)}
-            loading={regenerate.isPending}
-          />
-        ) : null}
-      </Card>
+        <SyncBadge status={sync} />
+        <Pressable
+          accessibilityRole="button"
+          aria-label="Einstellungen"
+          onPress={() => router.push("/einstellungen")}
+          hitSlop={8}
+          style={{ padding: space.sm }}
+        >
+          <Text style={{ color: t.textMuted, fontSize: 22 }}>⚙</Text>
+        </Pressable>
+      </View>
 
-      <Button
-        title="Abmelden"
-        variant="link"
-        onPress={() => logout.mutate(undefined, { onSuccess: () => router.replace("/login") })}
+      <AddBar products={products.data ?? []} onAdd={(text) => add.mutate(text)} />
+      <ErrorBanner message={errorMessage} />
+
+      {list.isPending ? (
+        <Body muted>Lade Liste …</Body>
+      ) : items.length === 0 ? (
+        <View style={{ paddingVertical: space.xl, gap: space.sm }}>
+          <Body muted>Die Liste ist leer.</Body>
+          <Body muted>
+            Tipp: Schreib einfach drauflos, auch mit Menge („2 Zwiebeln“, „500 g Hack“). Die App
+            sortiert in Kategorien und fasst Doppeltes zusammen.
+          </Body>
+        </View>
+      ) : null}
+
+      {open.map((group) => (
+        <View key={group.id}>
+          <Text style={[styles.groupTitle, { color: t.accent }]}>{group.name}</Text>
+          {group.items.map((item) => (
+            <ItemRow
+              key={item.id}
+              item={item}
+              onToggle={() => update.mutate({ id: item.id, update: { checked: true } })}
+              onEdit={() => setEditing(item)}
+            />
+          ))}
+        </View>
+      ))}
+
+      {done.length > 0 ? (
+        <View style={{ gap: space.xs }}>
+          <Pressable accessibilityRole="button" onPress={() => setShowDone((v) => !v)}>
+            <Text style={[styles.groupTitle, { color: t.textMuted }]}>
+              {showDone ? "▾" : "▸"} Erledigt ({done.length})
+            </Text>
+          </Pressable>
+          {showDone
+            ? done.map((item) => (
+                <ItemRow
+                  key={item.id}
+                  item={item}
+                  onToggle={() => update.mutate({ id: item.id, update: { checked: false } })}
+                  onEdit={() => setEditing(item)}
+                />
+              ))
+            : null}
+          <Button
+            title="Erledigte entfernen"
+            variant="link"
+            onPress={() => clear.mutate()}
+            loading={clear.isPending}
+          />
+        </View>
+      ) : null}
+
+      <EditItemSheet
+        item={editing}
+        onClose={() => setEditing(null)}
+        onSave={(changes) => editing && update.mutate({ id: editing.id, update: changes })}
+        onDelete={() => editing && remove.mutate(editing.id)}
       />
     </Screen>
   );
 }
+
+const styles = StyleSheet.create({
+  header: { flexDirection: "row", alignItems: "center", gap: space.sm, paddingTop: space.sm },
+  badge: { flexDirection: "row", alignItems: "center", gap: 6 },
+  dot: { width: 8, height: 8, borderRadius: 4 },
+  groupTitle: {
+    fontSize: 13,
+    fontWeight: "700",
+    textTransform: "uppercase",
+    letterSpacing: 0.6,
+    marginTop: space.md,
+    marginBottom: space.xs,
+  },
+});

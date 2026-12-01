@@ -3,8 +3,16 @@
 Einkaufsliste für den Haushalt: Liste frei schreiben, Rezepte importieren, und im
 Laden in der Reihenfolge des Laufwegs der jeweiligen Filiale abhaken.
 
-**Stand:** Meilenstein 1 (Grundgerüst): Accounts, Haushalt mit Einladungscode,
-Docker-Setup. Die Einkaufsliste folgt mit Meilenstein 2.
+**Stand:** Meilenstein 2: gemeinsame Einkaufsliste mit Live-Sync.
+
+- Freie Eingabe mit Mengen-Erkennung: „500g Hackfleisch“, „1,5 kg Kartoffeln“,
+  „2 Dosen Tomaten“, „Milch x2“, „½ Bund Petersilie“
+- Automatische Kategorie aus einem Wörterbuch mit ca. 500 Produkten
+  (inkl. Plural und Synonyme); Korrekturen gelten für den ganzen Haushalt
+- Gleiche Produkte werden zusammengefasst („Milch“ + „Milch“ = 2 Milch,
+  500 g + 1 kg = 1,5 kg); unpassende Einheiten bleiben getrennt
+- Autovervollständigung aus den bisherigen Produkten des Haushalts
+- Änderungen erscheinen sofort auf allen Geräten des Haushalts (WebSocket)
 
 ## Aufbau
 
@@ -78,12 +86,12 @@ EXPO_PUBLIC_API_URL=http://localhost:3000 npm run dev:app  # App auf :8081
 
 | Befehl | Zweck |
 | --- | --- |
-| `npm test` | Server-Tests (laufen gegen PGlite, keine Datenbank nötig) |
+| `npm test` | Tests für Parser/Wörterbuch und Server (gegen PGlite, keine Datenbank nötig) |
 | `npm run typecheck` | TypeScript in allen Paketen |
 | `npm run build` | Shared, Server-Bundle und Web-App bauen |
 | `npm run db:generate -w @aislo/server` | Migration aus `src/db/schema.ts` erzeugen |
 
-## API (Meilenstein 1)
+## API
 
 | Methode | Pfad | Zweck |
 | --- | --- | --- |
@@ -95,6 +103,14 @@ EXPO_PUBLIC_API_URL=http://localhost:3000 npm run dev:app  # App auf :8081
 | `POST` | `/api/households/join` | Mit Einladungscode beitreten |
 | `GET` | `/api/households/current` | Haushalt mit Mitgliedern |
 | `POST` | `/api/households/current/invite-code` | Neuen Einladungscode erzeugen (nur owner) |
+| `GET` | `/api/list` | Alle Einträge der Liste |
+| `POST` | `/api/list/items` | Eintrag aus Freitext (`{ text, id? }`), fasst Gleiches zusammen |
+| `PATCH` | `/api/list/items/:id` | Abhaken, Text, Notiz oder Kategorie ändern |
+| `DELETE` | `/api/list/items/:id` | Eintrag löschen |
+| `POST` | `/api/list/clear-checked` | Alle abgehakten Einträge entfernen |
+| `GET` | `/api/products` | Bekannte Produkte (für die Autovervollständigung) |
+| `GET` | `/api/categories` | Kategorien in Standard-Reihenfolge |
+| `WS` | `/api/ws` | Meldet `list.changed`, sobald jemand im Haushalt etwas ändert |
 
 Die Anmeldung läuft über ein httpOnly-Session-Cookie. Native Apps können
 alternativ das Token aus der Login-Antwort als `Authorization: Bearer` senden.

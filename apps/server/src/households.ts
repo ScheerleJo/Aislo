@@ -141,3 +141,14 @@ export async function regenerateInviteCode(db: Db, userId: string) {
   }
   throw new Error("Konnte keinen eindeutigen Einladungscode erzeugen.");
 }
+
+/** Haushalt der angemeldeten Person; 404, solange sie in keinem ist. */
+export async function requireHouseholdId(db: Db, userId: string): Promise<string> {
+  const [row] = await db
+    .select({ id: householdMembers.householdId })
+    .from(householdMembers)
+    .where(eq(householdMembers.userId, userId))
+    .limit(1);
+  if (!row) throw new ApiError(404, "no_household", "Du bist noch in keinem Haushalt.");
+  return row.id;
+}

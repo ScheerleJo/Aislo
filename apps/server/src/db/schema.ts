@@ -1,5 +1,8 @@
 import { sql } from "drizzle-orm";
 import {
+  boolean,
+  doublePrecision,
+  integer,
   pgEnum,
   pgTable,
   primaryKey,
@@ -100,5 +103,57 @@ export const householdMembers = pgTable(
     // MVP: ein Haushalt pro Person. Für "mehrere Haushalte pro Person"
     // (Backlog) wird dieser Index durch einen normalen ersetzt.
     uniqueIndex("household_members_user_unique").on(t.userId),
+  ],
+);
+
+/**
+ * Bekannte Produkte eines Haushalts. Entstehen beim ersten Eintrag und
+ * merken sich Kategorie-Korrekturen und Häufigkeit (für die Autovervollständigung).
+ */
+export const products = pgTable(
+  "products",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    householdId: uuid("household_id")
+      .notNull()
+      .references(() => households.id, { onDelete: "cascade" }),
+    /** Normalisierter Schlüssel, z. B. "zwiebel" für "Zwiebeln". */
+    key: text("key").notNull(),
+    /** Schreibweise beim ersten Eintrag. */
+    name: text("name").notNull(),
+    categoryId: text("category_id").notNull(),
+    /** true, wenn jemand die Kategorie von Hand korrigiert hat. */
+    categoryOverridden: boolean("category_overridden").notNull().default(false),
+    useCount: integer("use_count").notNull().default(0),
+    lastUsedAt: timestamp("last_used_at", { withTimezone: true }).notNull().defaultNow(),
+    createdAt: createdAt(),
+  },
+  (t) => [uniqueIndex("products_household_key_unique").on(t.householdId, t.key)],
+);
+
+export const listItems = pgTable(
+  "list_items",
+  {
+    /** Darf vom Client vergeben werden (Offline-Sync). */
+    id: uuid("id").primaryKey().defaultRandom(),
+    householdId: uuid("household_id")
+      .notNull()
+      .references(() => households.id, { onDelete: "cascade" }),
+    productId: uuid("product_id")
+      .notNull()
+      .references(() => products.id, { onDelete: "cascade" }),
+    /** In g/ml bzw. Stück; null = ohne Mengenangabe. */
+    quantity: doublePrecision("quantity"),
+    unit: text("unit"),
+    note: text("note"),
+    checkedAt: timestamp("checked_at", { withTimezone: true }),
+    checkedBy: uuid("checked_by").references(() => users.id, { onDelete: "set null" }),
+    createdBy: uuid("created_by").references(() => users.id, { onDelete: "set null" }),
+    createdAt: createdAt(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    index("list_items_household_idx").on(t.householdId),
+    index("list_items_product_idx").on(t.productId),
   ],
 );

@@ -20,7 +20,7 @@ export async function setup(env: Record<string, string> = {}) {
     LOG_LEVEL: "error",
     ...env,
   });
-  const app = await buildApp(db, config, { logger: false });
+  const app = await buildApp(db, config, process.env.TEST_LOG ? {} : { logger: false });
   return {
     app,
     db,

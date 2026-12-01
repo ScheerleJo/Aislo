@@ -9,6 +9,12 @@ import type {
   MeResponse,
   ProductDto,
   UpdateItemRequest,
+  AddRecipeToListRequest,
+  AddRecipeToListResponse,
+  CreateRecipeRequest,
+  RecipeDto,
+  RecipePreviewDto,
+  RecipeSummaryDto,
 } from "@aislo/shared";
 
 /**
@@ -74,6 +80,18 @@ export const api = {
     request<ListItemDto>("PATCH", `/list/items/${id}`, update),
   deleteItem: (id: string) => request<void>("DELETE", `/list/items/${id}`),
   clearChecked: () => request<{ removed: number }>("POST", "/list/clear-checked"),
+  previewRecipe: (url: string) => request<RecipePreviewDto>("POST", "/recipes/preview", { url }),
+  recipes: (q?: string) =>
+    request<RecipeSummaryDto[]>("GET", `/recipes${q ? `?q=${encodeURIComponent(q)}` : ""}`),
+  recipe: (id: string) => request<RecipeDto>("GET", `/recipes/${id}`),
+  createRecipe: (input: CreateRecipeRequest) =>
+    request<{ recipe: RecipeDto; list: AddRecipeToListResponse | null }>("POST", "/recipes", input),
+  updateRecipe: (id: string, update: { title?: string; tags?: string[]; saved?: boolean }) =>
+    request<RecipeDto>("PATCH", `/recipes/${id}`, update),
+  deleteRecipe: (id: string) => request<void>("DELETE", `/recipes/${id}`),
+  addRecipeToList: (id: string, input: AddRecipeToListRequest) =>
+    request<AddRecipeToListResponse>("POST", `/recipes/${id}/add-to-list`, input),
+  removeRecipeFromList: (id: string) => request<{ removed: number }>("POST", `/recipes/${id}/remove-from-list`),
 };
 
 /** WebSocket-Adresse passend zur API (wss:// hinter HTTPS). */

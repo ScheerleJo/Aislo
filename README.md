@@ -3,16 +3,23 @@
 Einkaufsliste für den Haushalt: Liste frei schreiben, Rezepte importieren, und im
 Laden in der Reihenfolge des Laufwegs der jeweiligen Filiale abhaken.
 
-**Stand:** Meilenstein 2: gemeinsame Einkaufsliste mit Live-Sync.
+**Stand:** Meilenstein 3: Rezepte und Rezeptsammlung.
 
+**Einkaufsliste**
 - Freie Eingabe mit Mengen-Erkennung: „500g Hackfleisch“, „1,5 kg Kartoffeln“,
   „2 Dosen Tomaten“, „Milch x2“, „½ Bund Petersilie“
-- Automatische Kategorie aus einem Wörterbuch mit ca. 500 Produkten
+- Automatische Kategorie aus einem Wörterbuch mit über 500 Produkten
   (inkl. Plural und Synonyme); Korrekturen gelten für den ganzen Haushalt
 - Gleiche Produkte werden zusammengefasst („Milch“ + „Milch“ = 2 Milch,
   500 g + 1 kg = 1,5 kg); unpassende Einheiten bleiben getrennt
-- Autovervollständigung aus den bisherigen Produkten des Haushalts
 - Änderungen erscheinen sofort auf allen Geräten des Haushalts (WebSocket)
+
+**Rezepte**
+- Import per Link von Seiten mit schema.org-Rezeptdaten, z. B. Emmi kocht einfach
+- Portionen umrechnen, Zutaten auswählen; Vorräte (Salz, Pfeffer, Öl …) sind abgewählt
+- Rezeptsammlung mit Suche und Tags; Rezepte auch von Hand anlegen
+- Jeder Listeneintrag zeigt, für welches Rezept er ist; „Von der Liste nehmen“
+  zieht genau den Anteil des Rezepts wieder ab
 
 ## Aufbau
 
@@ -90,6 +97,7 @@ EXPO_PUBLIC_API_URL=http://localhost:3000 npm run dev:app  # App auf :8081
 | `npm run typecheck` | TypeScript in allen Paketen |
 | `npm run build` | Shared, Server-Bundle und Web-App bauen |
 | `npm run db:generate -w @aislo/server` | Migration aus `src/db/schema.ts` erzeugen |
+| `npx tsx apps/server/scripts/check-import.ts <url> …` | Rezept-Import an echten Seiten prüfen (ohne Datenbank) |
 
 ## API
 
@@ -110,9 +118,22 @@ EXPO_PUBLIC_API_URL=http://localhost:3000 npm run dev:app  # App auf :8081
 | `POST` | `/api/list/clear-checked` | Alle abgehakten Einträge entfernen |
 | `GET` | `/api/products` | Bekannte Produkte (für die Autovervollständigung) |
 | `GET` | `/api/categories` | Kategorien in Standard-Reihenfolge |
+| `POST` | `/api/recipes/preview` | Rezept von einer URL lesen (`{ url }`), ohne zu speichern |
+| `GET` | `/api/recipes?q=` | Rezeptsammlung, optional gefiltert nach Titel oder Tag |
+| `POST` | `/api/recipes` | Rezept speichern, optional direkt auf die Liste (`addToList`) |
+| `GET` / `PATCH` / `DELETE` | `/api/recipes/:id` | Rezept lesen, Titel/Tags ändern, löschen |
+| `POST` | `/api/recipes/:id/add-to-list` | Zutaten (skaliert) auf die Liste |
+| `POST` | `/api/recipes/:id/remove-from-list` | Anteil des Rezepts wieder abziehen |
 | `WS` | `/api/ws` | Meldet `list.changed`, sobald jemand im Haushalt etwas ändert |
 
 Die Anmeldung läuft über ein httpOnly-Session-Cookie. Native Apps können
 alternativ das Token aus der Login-Antwort als `Authorization: Bearer` senden.
 Passwörter werden mit Argon2id gehasht, Login und Beitritt sind auf
 10 Versuche pro Minute begrenzt.
+
+**Rezept-Import und Heimnetz:** Der Server lädt die Seite selbst. Damit ein
+eingefügter Link nie Geräte im Heimnetz erreicht (Router, Proxmox, NAS),
+werden interne Adressen abgelehnt: private IP-Bereiche, `localhost`,
+`.local`/`.lan`/`.home`, Ports außer 80/443. Geprüft wird nach der
+DNS-Auflösung und bei jeder Weiterleitung. Seiten sind auf 5 MB und
+10 Sekunden begrenzt.

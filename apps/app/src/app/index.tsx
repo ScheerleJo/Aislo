@@ -94,6 +94,15 @@ export default function ListScreen() {
         <SyncBadge status={sync} />
         <Pressable
           accessibilityRole="button"
+          aria-label="Rezepte"
+          onPress={() => router.push("/rezepte")}
+          hitSlop={8}
+          style={{ padding: space.sm }}
+        >
+          <Text style={{ color: t.textMuted, fontSize: 15, fontWeight: "600" }}>Rezepte</Text>
+        </Pressable>
+        <Pressable
+          accessibilityRole="button"
           aria-label="Einstellungen"
           onPress={() => router.push("/einstellungen")}
           hitSlop={8}

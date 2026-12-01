@@ -12,6 +12,7 @@ describe("guessCategory", () => {
     // Varianten
     ["Bio Eier", "kuehlregal"], ["rote Paprika", "obst-gemuese"], ["Vollkornnudeln", "nudeln-reis"],
     ["Bio-Vollmilch", "kuehlregal"], ["Rinderhackfleisch", "fleisch-fisch"], ["Möhren", "obst-gemuese"],
+    ["Nuss-Nougat-Creme", "fruehstueck"], ["Zitronensaft", "gewuerze"], ["Handcreme", "drogerie"],
     ["Katzenstreu", "sonstiges"], ["Glühwein", "getraenke"],
   ])("%s -> %s", (name, category) => {
     expect(guessCategory(name)).toBe(category);

@@ -13,6 +13,8 @@ import { registerAuth } from "./auth/plugin.js";
 import { authRoutes } from "./routes/auth.js";
 import { householdRoutes } from "./routes/households.js";
 import { listRoutes } from "./routes/list.js";
+import { recipeRoutes } from "./routes/recipes.js";
+import type { FetchOptions } from "./recipes/fetch.js";
 import { wsRoutes } from "./routes/ws.js";
 import { Realtime } from "./realtime.js";
 
@@ -22,7 +24,12 @@ declare module "fastify" {
   }
 }
 
-export async function buildApp(db: Db, config: Config, opts: FastifyServerOptions = {}) {
+export async function buildApp(
+  db: Db,
+  config: Config,
+  opts: FastifyServerOptions = {},
+  extra: { fetchOptions?: FetchOptions } = {},
+) {
   const app = Fastify({
     trustProxy: config.TRUST_PROXY,
     logger: { level: config.LOG_LEVEL },
@@ -52,6 +59,7 @@ export async function buildApp(db: Db, config: Config, opts: FastifyServerOption
       await api.register(authRoutes(db, config));
       await api.register(householdRoutes(db));
       await api.register(listRoutes(db, realtime));
+      await api.register(recipeRoutes(db, realtime, extra.fetchOptions));
       await api.register(wsRoutes(db, config, realtime));
     },
     { prefix: "/api" },

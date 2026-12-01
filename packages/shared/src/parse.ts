@@ -13,13 +13,13 @@ const FRACTIONS: Record<string, number> = {
   "½": 0.5, "¼": 0.25, "¾": 0.75, "⅓": 1 / 3, "⅔": 2 / 3, "⅛": 0.125,
 };
 
-const NUM = String.raw`(?:\d+\s+\d+\/\d+|\d+\/\d+|\d+\s*[½¼¾⅓⅔⅛]|[½¼¾⅓⅔⅛]|\d+(?:[.,]\d+)?(?:\s*[-–]\s*\d+(?:[.,]\d+)?)?)`;
+const NUM = String.raw`(?:\d+\s+\d+\/\d+|\d+\/\d+|\d+\s*[½¼¾⅓⅔⅛]|[½¼¾⅓⅔⅛]|\d+(?:[.,]\d+)?(?:\s*(?:[-–]|bis)\s*\d+(?:[.,]\d+)?)?)`;
 const WORD = String.raw`[A-Za-zÄÖÜäöüß]+\.?`;
 
 /** "1 1/2" -> 1.5, "1,5" -> 1.5, "2-3" -> 3 (lieber eins mehr), "½" -> 0.5. */
 export function parseNumber(raw: string): number | null {
   const s = raw.trim().replace(/\s+/g, " ");
-  const range = s.split(/\s*[-–]\s*/);
+  const range = s.split(/\s*(?:[-–]|bis)\s*/);
   if (range.length === 2) return parseNumber(range[1]!);
   const mixed = s.match(/^(\d+) (\d+)\/(\d+)$/);
   if (mixed) return Number(mixed[1]) + Number(mixed[2]) / Number(mixed[3]);
@@ -66,12 +66,17 @@ function build(name: string, num: string | undefined, unitWord: string | undefin
  */
 export function parseItemText(input: string): ParsedItem {
   let text = input.trim().replace(/\s+/g, " ");
-  let note: string | null = null;
-  const paren = text.match(/\s*\(([^)]*)\)\s*/);
-  if (paren) {
-    note = paren[1]!.trim() || null;
-    text = text.replace(paren[0], " ").trim();
+  // Alle Klammern werden zur Notiz ("(200 g Abtropfgewicht) (alternativ …)").
+  const parens: string[] = [];
+  // Verschachtelte Klammern von innen nach außen auflösen: "Piment ((Nelkenpfeffer))".
+  for (let i = 0; i < 5 && /\([^()]*\)/.test(text); i++) {
+    text = text.replace(/\s*\(([^()]*)\)\s*/g, (_m, inner: string) => {
+      if (inner.trim()) parens.push(inner.trim());
+      return " ";
+    });
   }
+  text = text.replace(/[()]/g, " ").trim();
+  const note: string | null = parens.length > 0 ? parens.join("; ") : null;
   text = text.replace(/^ca\.?\s+/i, "");
 
   // Menge vorne: "2 x Milch", "500g Mehl", "2 Dosen Tomaten", "3 Eier"

@@ -25,6 +25,8 @@ describe("parseItemText", () => {
     ["1 1/2 TL Salz", { name: "Salz", quantity: 1.5, unit: "TL" }],
     ["½ Bund Petersilie", { name: "Petersilie", quantity: 0.5, unit: "Bund" }],
     ["2-3 Zwiebeln", { name: "Zwiebeln", quantity: 3, unit: null }],
+    ["1,2 bis 1,6 kg Hähnchen", { name: "Hähnchen", quantity: 1600, unit: "g" }],
+    ["1 Prise Piment ((Nelkenpfeffer))", { name: "Piment", quantity: 1, unit: "Prise", note: "Nelkenpfeffer" }],
     ["ca. 300 g Mehl", { name: "Mehl", quantity: 300, unit: "g" }],
     ["Eier (Bio, 10er)", { name: "Eier", quantity: null, unit: null, note: "Bio, 10er" }],
     ["7up", { name: "7up", quantity: null, unit: null }],
@@ -48,7 +50,7 @@ describe("formatQuantity", () => {
   it.each([
     [null, null, ""], [3, null, "3"], [0.5, null, "½"], [500, "g", "500 g"], [1500, "g", "1,5 kg"],
     [1000, "ml", "1 l"], [250, "ml", "250 ml"], [1, "Dose", "1 Dose"], [2, "Dose", "2 Dosen"],
-    [1.5, "Packung", "1½ Packungen"], [2, "EL", "2 EL"],
+    [1.5, "Packung", "1½ Packungen"], [2, "EL", "2 EL"], [0.125, "TL", "⅛ TL"], [0.333, null, "⅓"],
   ] as const)("%s %s", (q, unit, expected) => {
     expect(formatQuantity(q, unit)).toBe(expected);
   });

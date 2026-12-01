@@ -9,7 +9,7 @@ import { schema, type Db } from "../src/db/index.js";
 
 const migrationsFolder = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../drizzle");
 
-export async function setup(env: Record<string, string> = {}) {
+export async function setup(env: Record<string, string> = {}, extra: Parameters<typeof buildApp>[3] = {}) {
   const client = new PGlite();
   const raw = drizzle(client, { schema });
   await migrate(raw, { migrationsFolder });
@@ -20,7 +20,7 @@ export async function setup(env: Record<string, string> = {}) {
     LOG_LEVEL: "error",
     ...env,
   });
-  const app = await buildApp(db, config, process.env.TEST_LOG ? {} : { logger: false });
+  const app = await buildApp(db, config, process.env.TEST_LOG ? {} : { logger: false }, extra);
   return {
     app,
     db,

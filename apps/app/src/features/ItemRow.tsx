@@ -45,7 +45,13 @@ export function ItemRow({
             {amount ? <Text style={{ fontWeight: "600" }}>{amount} </Text> : null}
             {item.name}
           </Text>
-          {item.note ? <Text style={{ color: t.textMuted, fontSize: 14 }}>{item.note}</Text> : null}
+          {item.note || item.sources.length > 0 ? (
+            <Text style={{ color: t.textMuted, fontSize: 14 }} numberOfLines={2}>
+              {[item.note, item.sources.length > 0 ? `für ${item.sources.map((s) => s.title).join(", ")}` : null]
+                .filter(Boolean)
+                .join(" · ")}
+            </Text>
+          ) : null}
         </View>
       </Pressable>
       <Pressable

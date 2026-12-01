@@ -57,4 +57,6 @@ export type ApiErrorCode =
   | "forbidden"
   | "not_found"
   | "rate_limited"
+  | "fetch_failed"
+  | "no_recipe"
   | "internal_error";

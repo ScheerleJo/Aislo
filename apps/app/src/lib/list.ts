@@ -59,6 +59,7 @@ function previewItem(id: string, text: string): ListItemDto {
     checkedBy: null,
     createdAt: now,
     updatedAt: now,
+    sources: [],
   };
 }
 

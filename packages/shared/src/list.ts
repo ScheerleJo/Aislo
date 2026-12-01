@@ -15,6 +15,8 @@ export interface ListItemDto {
   checkedBy: string | null;
   createdAt: string;
   updatedAt: string;
+  /** Rezepte, aus denen (ein Teil) der Menge stammt. */
+  sources: { recipeId: string; title: string }[];
 }
 
 export interface ListResponse {

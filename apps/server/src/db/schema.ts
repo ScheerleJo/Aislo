@@ -157,3 +157,65 @@ export const listItems = pgTable(
     index("list_items_product_idx").on(t.productId),
   ],
 );
+
+export const recipes = pgTable(
+  "recipes",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    householdId: uuid("household_id")
+      .notNull()
+      .references(() => households.id, { onDelete: "cascade" }),
+    title: text("title").notNull(),
+    sourceUrl: text("source_url"),
+    imageUrl: text("image_url"),
+    servings: integer("servings"),
+    tags: text("tags").array().notNull().default(sql`'{}'::text[]`),
+    /** false = nur einmal zur Liste hinzugefügt, nicht in der Sammlung. */
+    saved: boolean("saved").notNull().default(true),
+    createdBy: uuid("created_by").references(() => users.id, { onDelete: "set null" }),
+    createdAt: createdAt(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index("recipes_household_idx").on(t.householdId)],
+);
+
+export const recipeIngredients = pgTable(
+  "recipe_ingredients",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    recipeId: uuid("recipe_id")
+      .notNull()
+      .references(() => recipes.id, { onDelete: "cascade" }),
+    position: integer("position").notNull(),
+    /** Originalzeile aus dem Rezept, bleibt für spätere Verbesserungen erhalten. */
+    raw: text("raw").notNull(),
+    name: text("name").notNull(),
+    quantity: doublePrecision("quantity"),
+    unit: text("unit"),
+    note: text("note"),
+  },
+  (t) => [index("recipe_ingredients_recipe_idx").on(t.recipeId)],
+);
+
+/** Welcher Anteil eines Listeneintrags aus welchem Rezept stammt. */
+export const itemSources = pgTable(
+  "item_sources",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    listItemId: uuid("list_item_id")
+      .notNull()
+      .references(() => listItems.id, { onDelete: "cascade" }),
+    recipeId: uuid("recipe_id")
+      .notNull()
+      .references(() => recipes.id, { onDelete: "cascade" }),
+    quantity: doublePrecision("quantity"),
+    unit: text("unit"),
+    /** Notiz, die mit diesem Anteil an den Eintrag kam (wird beim Entfernen wieder abgezogen). */
+    note: text("note"),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    index("item_sources_item_idx").on(t.listItemId),
+    index("item_sources_recipe_idx").on(t.recipeId),
+  ],
+);

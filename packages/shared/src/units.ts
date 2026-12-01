@@ -51,6 +51,8 @@ const UNIT_DEFS: UnitDef[] = [
   u("Zehe", "Zehen", ["zehe", "zehen"]),
   u("Scheibe", "Scheiben", ["scheibe", "scheiben"]),
   u("Zweig", "Zweige", ["zweig", "zweige"]),
+  u("Stängel", "Stängel", ["stängel", "stiel", "stiele"]),
+  u("Blatt", "Blätter", ["blatt", "blätter"]),
   u("Handvoll", "Handvoll", ["handvoll"]),
   u("EL", "EL", ["el", "essl", "esslöffel"]),
   u("TL", "TL", ["tl", "teel", "teelöffel"]),
@@ -90,12 +92,15 @@ export function formatNumber(n: number): string {
   return nf.format(n);
 }
 
-const GLYPHS: [number, string][] = [[0.25, "¼"], [0.5, "½"], [0.75, "¾"]];
+const GLYPHS: [number, string][] = [
+  [0.125, "⅛"], [0.25, "¼"], [1 / 3, "⅓"], [0.5, "½"], [2 / 3, "⅔"], [0.75, "¾"],
+];
 
 /** Für Stück und Packungen: 0,5 -> "½", 1,5 -> "1½". */
 function formatCount(n: number): string {
   const whole = Math.floor(n);
-  const glyph = GLYPHS.find(([v]) => Math.abs(n - whole - v) < 1e-9)?.[1];
+  // Toleranz, weil gespeicherte Werte auf 3 Stellen gerundet sind (⅓ = 0,333).
+  const glyph = GLYPHS.find(([v]) => Math.abs(n - whole - v) < 0.002)?.[1];
   if (glyph) return whole === 0 ? glyph : `${whole}${glyph}`;
   return formatNumber(n);
 }

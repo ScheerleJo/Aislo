@@ -43,25 +43,25 @@ const DICTIONARY: Record<Exclude<CategoryId, "sonstiges">, string> = {
     Himbeere/n, Heidelbeere/n|Blaubeere/n, Johannisbeere/n, Brombeere/n, Kirsche/n, Pflaume/n|Zwetschge/n,
     Pfirsich/e, Nektarine/n, Aprikose/n, Melone/n, Wassermelone/n, Granatapfel/Granatäpfel, Feige/n,
     Rhabarber, Kartoffel/n, Süßkartoffel/n, Zwiebel/n, rote Zwiebel/n, Frühlingszwiebel/n|Lauchzwiebel/n,
-    Schalotte/n, Knoblauch, Ingwer, Karotte/n|Möhre/n|Mohrrübe/n, Tomate/n, Cocktailtomate/n|Cherrytomate/n|Kirschtomate/n,
+    Schalotte/n, Knoblauch|Knoblauchzehe/n|Knoblauchknolle/n, Ingwer, Karotte/n|Möhre/n|Mohrrübe/n, Tomate/n, Cocktailtomate/n|Cherrytomate/n|Kirschtomate/n,
     Gurke/n|Salatgurke/n, Paprika/s|Paprikaschote/n, Zucchini/s, Aubergine/n, Brokkoli|Broccoli, Blumenkohl,
     Rosenkohl, Weißkohl, Rotkohl, Spitzkohl, Wirsing, Grünkohl, Kohlrabi/s, Lauch|Porree, Sellerie|Knollensellerie,
     Staudensellerie|Stangensellerie, Fenchel, Spargel, Spinat|Blattspinat, Mangold, Salat|Kopfsalat, Eisbergsalat,
     Feldsalat, Rucola, Romanasalat|Römersalat, Chicorée, Radieschen, Rettich, Rote Bete|Rote Beete,
     Pastinake/n, Kürbis/se|Hokkaido, Mais|Maiskolben, Champignon/s, Pilz/e, Kräuterseitling/e, Chili/s|Chilischote/n|Peperoni,
-    Petersilie, Schnittlauch, Basilikum, Koriander, Dill, Minze, Thymian, Rosmarin, Kresse, Erbsenschoten,
-    Zuckerschote/n, grüne Bohne/n|Buschbohne/n, Sprossen, Ingwerwurzel`,
+    Petersilie, Schnittlauch, Basilikum, Koriander, Dill, Minze, Thymian, Rosmarin, Kresse, Bohnenkraut, Salbei, Suppengrün, Erbsenschoten,
+    Zuckerschote/n, grüne Bohne/n|Buschbohne/n|Prinzessbohne/n|Brechbohne/n, Sprossen, Ingwerwurzel`,
   brot: `Brot/e, Vollkornbrot, Toast|Toastbrot, Brötchen|Semmel/n, Baguette/s, Ciabatta, Croissant/s,
     Laugenbrezel/n|Brezel/n|Breze/n, Fladenbrot, Knäckebrot, Zwieback, Tortilla/s|Wrap/s, Burgerbrötchen|Burger Buns,
     Hotdog-Brötchen, Kuchen, Muffin/s, Pita|Pitabrot, Naan|Naanbrot, Pumpernickel, Aufbackbrötchen`,
   kuehlregal: `Milch|Vollmilch|Frischmilch|H-Milch, Hafermilch|Haferdrink, Sojamilch|Sojadrink, Mandelmilch,
-    Butter, Margarine, Sahne|Schlagsahne, Saure Sahne|Schmand, Crème fraîche|Creme fraiche, Joghurt/s,
+    Butter, Butterschmalz, Margarine, Sahne|Schlagsahne, Saure Sahne|Schmand, Crème fraîche|Creme fraiche, Joghurt/s,
     Naturjoghurt, Griechischer Joghurt, Quark|Magerquark, Skyr, Hüttenkäse, Frischkäse, Mascarpone, Ricotta,
-    Buttermilch, Kefir, Pudding, Ei/Eier, Hefe|Frischhefe, Blätterteig, Pizzateig, Quicheteig|Mürbeteig,
-    Tofu, Räuchertofu, Hummus, Pesto, Gnocchi, frische Nudeln|Tortellini, Schlagcreme, Kochsahne|Cremefine,
+    Buttermilch, Kefir, Pudding, Ei/Eier, Hefe|Frischhefe, Blätterteig|Blätterteigscheibe/n|Blätterteigrolle/n, Pizzateig, Quicheteig|Mürbeteig,
+    Tofu, Räuchertofu, Hummus, Pesto, Gnocchi, frische Nudeln|Tortellini|Ravioli frisch, Eiweiß|Eigelb, Schlagcreme, Kochsahne|Cremefine,
     Sprühsahne, Milchreis, Schokopudding, Maultaschen, Spätzle`,
   kaese: `Käse, Gouda, Emmentaler, Bergkäse, Butterkäse, Edamer, Cheddar, Parmesan|Grana Padano,
-    Mozzarella, Burrata, Feta|Schafskäse, Hirtenkäse, Halloumi|Grillkäse, Camembert, Brie, Gorgonzola,
+    Mozzarella|Büffelmozzarella, Burrata, Feta|Schafskäse, Hirtenkäse, Halloumi|Grillkäse, Camembert, Brie, Gorgonzola,
     Ziegenkäse, Reibekäse|geriebener Käse|Pizzakäse, Scheibenkäse, Raclettekäse, Leerdammer, Tilsiter`,
   "fleisch-fisch": `Hackfleisch|Hack|Gehacktes|Rinderhack|Gemischtes Hack, Hähnchenbrust|Hühnerbrust|Hähnchenbrustfilet,
     Hähnchen|Hühnchen, Hähnchenschenkel, Putenbrust|Putenfilet, Putenschnitzel, Schnitzel, Schweinefilet,
@@ -70,7 +70,7 @@ const DICTIONARY: Record<Exclude<CategoryId, "sonstiges">, string> = {
     Speck|Bacon|Frühstücksspeck, Speckwürfel|Schinkenwürfel, Schinken|Kochschinken, Salami, Wurst,
     Aufschnitt, Mortadella, Leberwurst, Teewurst, Chorizo, Lyoner|Fleischwurst, Fleisch, Geschnetzeltes,
     Lachs|Lachsfilet, Räucherlachs, Thunfischsteak, Forelle/n, Kabeljau|Seelachs, Garnele/n|Shrimps|Krabben,
-    Fisch|Fischfilet, Hering/e|Matjes, Vegane Würstchen, Veggie-Hack|Sojahack, Hähnchenkeule/n, Chicken Nuggets`,
+    Fisch|Fischfilet, Hering/e|Matjes, Vegane Würstchen, Veggie-Hack|Sojahack, Hähnchenkeule/n, Chicken Nuggets, Kalbsschnitzel, Chicken Wings|Hähnchenflügel, Kochschinken Scheiben`,
   tiefkuehl: `TK-Erbsen|Erbsen, Tiefkühlgemüse|TK-Gemüse, Rahmspinat, TK-Spinat, Pommes|Pommes frites,
     Kroketten, Kartoffelpuffer|Reibekuchen, Pizza|Tiefkühlpizza, Fischstäbchen, Eis|Eiscreme|Speiseeis,
     TK-Beeren|Tiefkühlbeeren, Kräuter TK|TK-Kräuter, Blätterteig TK, Wedges, Baguette TK|Ofenbaguette,
@@ -80,28 +80,28 @@ const DICTIONARY: Record<Exclude<CategoryId, "sonstiges">, string> = {
     Vollkornreis, Milchreis trocken, Couscous, Bulgur, Quinoa, Linsen|rote Linsen, Kichererbsen trocken,
     Haferflocken, Polenta|Maisgrieß, Grieß|Hartweizengrieß, Glasnudeln, Reisnudeln, Mie-Nudeln|Mienudeln,
     Udon, Ramen, Paniermehl|Semmelbrösel, Hirse, Buchweizen, Gnocchi trocken`,
-  konserven: `passierte Tomaten|Passata, gehackte Tomaten|Dosentomaten|stückige Tomaten, Tomatenmark,
+  konserven: `passierte Tomaten|Passata, gehackte Tomaten|Dosentomaten|stückige Tomaten|ganze Tomaten|geschälte Tomaten|Pizzatomaten, Tomatenmark,
     Kokosmilch, Kichererbsen, Kidneybohnen, weiße Bohnen, schwarze Bohnen, Mais Dose|Dosenmais,
     Thunfisch, Sardinen, Oliven, Kapern, Gewürzgurke/n|Essiggurke/n|Cornichons, Sauerkraut, Rotkohl Glas,
-    Apfelmus, Pfirsiche Dose, Ananas Dose, Brühe|Gemüsebrühe|Hühnerbrühe|Rinderbrühe|Fond, Suppe/n,
+    Apfelmus, Preiselbeeren|Preiselbeerkompott, Kürbispüree, Pfirsiche Dose, Ananas Dose, Brühe|Gemüsebrühe|Hühnerbrühe|Rinderbrühe|Fond, Suppe/n,
     Fertiggericht/e, Ravioli Dose, Linsen Dose, Pilze Dose, Erbsen und Möhren, Rote Bete Glas,
     getrocknete Tomaten, Jalapeños|Jalapenos, Bambussprossen, Wasserkastanien`,
   backen: `Mehl|Weizenmehl|Dinkelmehl, Vollkornmehl, Zucker, Puderzucker, Brauner Zucker|Rohrzucker,
     Vanillezucker, Backpulver, Natron, Trockenhefe, Speisestärke|Stärke|Maisstärke, Kakao|Backkakao,
     Kuvertüre, Schokotropfen, Backschokolade, gemahlene Mandeln|Mandeln gemahlen, Haselnüsse gemahlen,
-    Mandeln, Walnüsse|Walnuss, Haselnüsse, Rosinen, Gelatine, Agar-Agar, Puddingpulver, Tortenguss,
+    Mandeln, Mandelblättchen|Mandelstifte, Walnüsse|Walnuss, Haselnüsse, Rosinen|Sultaninen, Gelatine, Agar-Agar, Puddingpulver, Tortenguss,
     Streusel|Zuckerstreusel, Kokosraspeln, Vanilleschote/n, Lebensmittelfarbe, Backpapier, Muffinförmchen,
-    Mohn, Marzipan, Honig zum Backen`,
+    Mohn, Marzipan|Marzipanrohmasse, Honig zum Backen`,
   gewuerze: `Salz|Meersalz, Pfeffer, Paprikapulver|Paprika edelsüß, Curry|Currypulver, Kreuzkümmel|Cumin,
-    Zimt, Muskat|Muskatnuss, Oregano, Chiliflocken|Chilipulver, Kurkuma, Lorbeerblätter|Lorbeer,
+    Zimt|Zimtpulver|Zimtstange/n, Muskat|Muskatnuss, Nelke/n|Gewürznelke/n, Piment, Kardamom, Sternanis, Pfefferkörner, Wacholderbeere/n, Oregano, Chiliflocken|Chilipulver, Kurkuma, Lorbeerblatt/Lorbeerblätter|Lorbeer,
     Gewürze, Knoblauchpulver, Italienische Kräuter, Kräuter der Provence, Olivenöl, Rapsöl,
-    Sonnenblumenöl, Öl|Speiseöl, Sesamöl, Kokosöl, Essig, Balsamico|Balsamicoessig, Apfelessig,
-    Weißweinessig, Sojasauce|Sojasoße, Ketchup, Senf, Mayonnaise|Mayo, Remoulade, Grillsauce|BBQ-Sauce,
+    Sonnenblumenöl, Öl|Speiseöl|Pflanzenöl|neutrales Öl, Sesamöl, Kokosöl, Essig, Balsamico|Balsamicoessig, Apfelessig,
+    Weißweinessig, Zitronensaft|Limettensaft, Sojasauce|Sojasoße, Ketchup, Senf, Mayonnaise|Mayo, Remoulade, Grillsauce|BBQ-Sauce,
     Sriracha, Tabasco, Worcestersauce, Fischsauce, Currypaste, Tahini|Sesampaste, Sambal Oelek,
     Gemüsebrühe Pulver|Brühpulver, Bratensoße|Soßenbinder, Teriyakisauce, Hoisinsauce, Sweet Chili Sauce,
     Pinienkerne, Sesam, Senfsaat, Vanilleextrakt, Ahornsirup, Agavendicksaft`,
   fruehstueck: `Müsli, Cornflakes, Haferflocken zart, Granola|Knuspermüsli, Marmelade|Konfitüre,
-    Honig, Nutella|Nussnougatcreme, Erdnussbutter, Frischkäse Brotaufstrich, Brotaufstrich, Kaffee|Kaffeebohnen,
+    Honig, Nutella|Nussnougatcreme|Nuss-Nougat-Creme|Schokocreme, Erdnussbutter, Frischkäse Brotaufstrich, Brotaufstrich, Kaffee|Kaffeebohnen,
     Filterkaffee, Espresso, Kaffeepads, Kaffeekapseln, Tee|Schwarztee, Grüner Tee, Kräutertee,
     Früchtetee, Kakaopulver, Kaffeesahne|Kondensmilch, Milchschaumpulver, Zucker für Kaffee`,
   snacks: `Schokolade|Schoki, Chips|Kartoffelchips, Tortilla Chips|Nachos, Salzstangen, Erdnüsse,
@@ -117,7 +117,7 @@ const DICTIONARY: Record<Exclude<CategoryId, "sonstiges">, string> = {
     Weichspüler, Müllbeutel|Mülltüten, Gefrierbeutel, Frischhaltefolie, Alufolie, Schwamm|Schwämme|Spülschwamm,
     Allzweckreiniger|Reiniger, WC-Reiniger, Glasreiniger, Entkalker, Duschgel, Shampoo, Spülung|Haarspülung,
     Seife|Handseife, Zahnpasta|Zahncreme, Zahnbürste/n, Zahnseide, Deo|Deodorant, Rasierer|Rasierklingen,
-    Rasierschaum, Creme|Handcreme|Bodylotion, Sonnencreme, Wattepads, Wattestäbchen, Tampons, Binden,
+    Rasierschaum, Handcreme|Bodylotion|Gesichtscreme, Sonnencreme, Wattepads, Wattestäbchen, Tampons, Binden,
     Windeln, Feuchttücher, Pflaster, Kerzen, Batterien, Glühbirne/n, Taschentuchbox, Abschminktücher,
     Haargel, Haarspray, Nagellackentferner, Kontaktlinsenlösung, Vitamine, Katzenfutter, Hundefutter`,
 };
@@ -209,9 +209,14 @@ function guessByName(name: string): CategoryId {
   const n = stripPrefixes(full);
   const exact = LOOKUP.get(full) ?? LOOKUP.get(n);
   if (exact) return exact.entry.category;
-  const last = n.split(" ").at(-1) ?? n;
-  const byLast = LOOKUP.get(last);
-  if (byLast) return byLast.entry.category;
+  // Einzelne Wörter von hinten nach vorn: "rote Paprika" -> Paprika,
+  // "Hackfleisch halb und halb" -> Hackfleisch, "Lummer Steaks mit Tasche" -> Steaks.
+  const words = n.split(" ");
+  const last = words.at(-1) ?? n;
+  for (const word of [...words].reverse()) {
+    const hit = LOOKUP.get(word);
+    if (hit) return hit.entry.category;
+  }
   for (const candidate of [n.replace(/ /g, ""), last]) {
     const hit = SUFFIXES.find((s) => candidate.endsWith(s.suffix));
     if (hit) return hit.category;

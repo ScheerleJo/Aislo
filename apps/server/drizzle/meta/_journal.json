@@ -15,6 +15,13 @@
       "when": 1796103692131,
       "tag": "0001_list",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1796112317586,
+      "tag": "0002_recipes",
+      "breakpoints": true
     }
   ]
 }

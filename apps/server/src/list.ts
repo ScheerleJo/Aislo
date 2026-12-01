@@ -6,14 +6,15 @@ import {
   productKey,
   type CategoryId,
   type ListItemDto,
+  type ParsedItem,
   type ProductDto,
 } from "@aislo/shared";
-import { and, asc, desc, eq, isNotNull, isNull, sql } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, isNotNull, isNull, sql } from "drizzle-orm";
 import type { Db } from "./db/index.js";
-import { listItems, products, users } from "./db/schema.js";
+import { itemSources, listItems, products, recipes, users } from "./db/schema.js";
 import { ApiError } from "./errors.js";
 
-type Tx = Parameters<Parameters<Db["transaction"]>[0]>[0];
+export type Tx = Parameters<Parameters<Db["transaction"]>[0]>[0];
 type Executor = Db | Tx;
 
 const itemColumns = {
@@ -44,7 +45,25 @@ type ItemRow = {
   updatedAt: Date;
 };
 
-function toDto(row: ItemRow): ListItemDto {
+type Sources = Map<string, { recipeId: string; title: string }[]>;
+
+async function loadSources(db: Executor, itemIds: string[]): Promise<Sources> {
+  const map: Sources = new Map();
+  if (itemIds.length === 0) return map;
+  const rows = await db
+    .selectDistinct({ itemId: itemSources.listItemId, recipeId: recipes.id, title: recipes.title })
+    .from(itemSources)
+    .innerJoin(recipes, eq(recipes.id, itemSources.recipeId))
+    .where(inArray(itemSources.listItemId, itemIds));
+  for (const r of rows) {
+    const list = map.get(r.itemId) ?? [];
+    list.push({ recipeId: r.recipeId, title: r.title });
+    map.set(r.itemId, list);
+  }
+  return map;
+}
+
+function toDto(row: ItemRow, sources: Sources): ListItemDto {
   return {
     id: row.id,
     productId: row.productId,
@@ -58,6 +77,7 @@ function toDto(row: ItemRow): ListItemDto {
     checkedBy: row.checkedAt ? row.checkedBy : null,
     createdAt: row.createdAt.toISOString(),
     updatedAt: row.updatedAt.toISOString(),
+    sources: sources.get(row.id) ?? [],
   };
 }
 
@@ -74,14 +94,15 @@ export async function getItem(db: Executor, householdId: string, id: string): Pr
     .where(and(eq(listItems.id, id), eq(listItems.householdId, householdId)))
     .limit(1);
   if (!row) throw new ApiError(404, "not_found", "Diesen Eintrag gibt es nicht (mehr).");
-  return toDto(row);
+  return toDto(row, await loadSources(db, [row.id]));
 }
 
 export async function getList(db: Db, householdId: string): Promise<ListItemDto[]> {
   const rows = await selectItems(db)
     .where(eq(listItems.householdId, householdId))
     .orderBy(asc(listItems.createdAt));
-  return rows.map(toDto);
+  const sources = await loadSources(db, rows.map((r) => r.id));
+  return rows.map((r) => toDto(r, sources));
 }
 
 export async function getProducts(db: Db, householdId: string): Promise<ProductDto[]> {
@@ -122,6 +143,16 @@ async function upsertProduct(tx: Tx, householdId: string, name: string, unit: st
   return product!.id;
 }
 
+/** Gegenstück zu combineNotes: entfernt einen Notiz-Teil wieder. */
+function removeNote(note: string | null, part: string | null): string | null {
+  if (!note || !part) return note;
+  const rest = note
+    .split("; ")
+    .filter((p) => p !== part)
+    .join("; ");
+  return rest || null;
+}
+
 function combineNotes(a: string | null, b: string | null): string | null {
   if (!a) return b;
   if (!b || a.includes(b)) return a;
@@ -149,79 +180,150 @@ export async function addItem(
       return { item: await getItem(db, householdId, clientId), merged: false };
     }
   }
-
-  const parsed = parseItemText(text);
   return db.transaction(async (tx) => {
-    const productId = await upsertProduct(tx, householdId, parsed.name, parsed.unit);
-    const now = new Date();
+    const result = await addParsedItem(tx, householdId, userId, parseItemText(text), { clientId });
+    return { item: await getItem(tx, householdId, result.id), merged: result.merged };
+  });
+}
 
-    // 1. In einen offenen Eintrag desselben Produkts einrechnen.
-    const open = await tx
-      .select()
+/**
+ * Fügt einen bereits zerlegten Eintrag hinzu (auch für Rezept-Zutaten).
+ * Mit `recipeId` wird der Anteil des Rezepts vermerkt, damit er sich später
+ * wieder abziehen lässt.
+ */
+export async function addParsedItem(
+  tx: Tx,
+  householdId: string,
+  userId: string,
+  parsed: ParsedItem,
+  { clientId, recipeId }: { clientId?: string; recipeId?: string } = {},
+): Promise<{ id: string; merged: boolean }> {
+  const productId = await upsertProduct(tx, householdId, parsed.name, parsed.unit);
+  const now = new Date();
+  const share = { quantity: parsed.quantity, unit: parsed.unit };
+  const recordSource = async (listItemId: string) => {
+    if (recipeId) await tx.insert(itemSources).values({ listItemId, recipeId, ...share, note: parsed.note });
+  };
+
+  // 1. In einen offenen Eintrag desselben Produkts einrechnen.
+  const open = await tx
+    .select()
+    .from(listItems)
+    .where(
+      and(
+        eq(listItems.householdId, householdId),
+        eq(listItems.productId, productId),
+        isNull(listItems.checkedAt),
+      ),
+    )
+    .orderBy(asc(listItems.createdAt));
+  for (const candidate of open) {
+    const merged = mergeAmounts(candidate, parsed);
+    if (!merged) continue;
+    await tx
+      .update(listItems)
+      .set({ ...merged, note: combineNotes(candidate.note, parsed.note), updatedAt: now })
+      .where(eq(listItems.id, candidate.id));
+    await recordSource(candidate.id);
+    return { id: candidate.id, merged: true };
+  }
+
+  // 2. Einen schon abgehakten Eintrag wiederverwenden, statt die Liste zu füllen.
+  if (open.length === 0) {
+    const [done] = await tx
+      .select({ id: listItems.id })
       .from(listItems)
       .where(
         and(
           eq(listItems.householdId, householdId),
           eq(listItems.productId, productId),
-          isNull(listItems.checkedAt),
+          isNotNull(listItems.checkedAt),
         ),
       )
-      .orderBy(asc(listItems.createdAt));
-    for (const candidate of open) {
-      const merged = mergeAmounts(candidate, parsed);
-      if (!merged) continue;
+      .orderBy(desc(listItems.checkedAt))
+      .limit(1);
+    if (done) {
+      await tx.delete(itemSources).where(eq(itemSources.listItemId, done.id));
       await tx
         .update(listItems)
-        .set({ ...merged, note: combineNotes(candidate.note, parsed.note), updatedAt: now })
-        .where(eq(listItems.id, candidate.id));
-      return { item: await getItem(tx, householdId, candidate.id), merged: true };
+        .set({ ...share, note: parsed.note, checkedAt: null, checkedBy: null, updatedAt: now })
+        .where(eq(listItems.id, done.id));
+      await recordSource(done.id);
+      return { id: done.id, merged: false };
     }
+  }
 
-    // 2. Einen schon abgehakten Eintrag wiederverwenden, statt die Liste zu füllen.
-    if (open.length === 0) {
-      const [done] = await tx
-        .select({ id: listItems.id })
-        .from(listItems)
-        .where(
-          and(
-            eq(listItems.householdId, householdId),
-            eq(listItems.productId, productId),
-            isNotNull(listItems.checkedAt),
-          ),
-        )
-        .orderBy(desc(listItems.checkedAt))
-        .limit(1);
-      if (done) {
-        await tx
-          .update(listItems)
-          .set({
-            quantity: parsed.quantity,
-            unit: parsed.unit,
-            note: parsed.note,
-            checkedAt: null,
-            checkedBy: null,
-            updatedAt: now,
-          })
-          .where(eq(listItems.id, done.id));
-        return { item: await getItem(tx, householdId, done.id), merged: false };
-      }
+  // 3. Neuer Eintrag.
+  const [created] = await tx
+    .insert(listItems)
+    .values({
+      ...(clientId ? { id: clientId } : {}),
+      householdId,
+      productId,
+      ...share,
+      note: parsed.note,
+      createdBy: userId,
+    })
+    .returning({ id: listItems.id });
+  await recordSource(created!.id);
+  return { id: created!.id, merged: false };
+}
+
+/**
+ * Nimmt die Anteile eines Rezepts wieder von der Liste: zieht die Menge ab
+ * oder löscht den Eintrag, wenn nichts anderes mehr daran hängt.
+ * Abgehakte Einträge bleiben, wie sie sind.
+ */
+export async function removeRecipeShares(tx: Tx, householdId: string, recipeId: string): Promise<number> {
+  const shares = await tx
+    .select({
+      sourceId: itemSources.id,
+      itemId: listItems.id,
+      itemQuantity: listItems.quantity,
+      itemUnit: listItems.unit,
+      itemNote: listItems.note,
+      shareQuantity: itemSources.quantity,
+      shareUnit: itemSources.unit,
+      shareNote: itemSources.note,
+    })
+    .from(itemSources)
+    .innerJoin(listItems, eq(listItems.id, itemSources.listItemId))
+    .where(
+      and(
+        eq(itemSources.recipeId, recipeId),
+        eq(listItems.householdId, householdId),
+        isNull(listItems.checkedAt),
+      ),
+    );
+  let changed = 0;
+  for (const share of shares) {
+    const [{ others } = { others: 0 }] = await tx
+      .select({ others: sql<number>`count(*)::int` })
+      .from(itemSources)
+      .where(and(eq(itemSources.listItemId, share.itemId), sql`${itemSources.id} <> ${share.sourceId}`));
+    // Wie beim Zusammenfassen: Stück ohne Angabe zählt als 1.
+    const isCount = share.itemUnit === null && share.shareUnit === null;
+    const itemQty = isCount ? share.itemQuantity ?? 1 : share.itemQuantity;
+    const shareQty = isCount ? share.shareQuantity ?? 1 : share.shareQuantity;
+    const sameUnit = share.itemUnit === share.shareUnit && itemQty !== null && shareQty !== null;
+    const rest = sameUnit ? Math.round((itemQty! - shareQty!) * 1000) / 1000 : null;
+
+    if ((rest !== null && rest <= 0) || (rest === null && others === 0)) {
+      await tx.delete(listItems).where(eq(listItems.id, share.itemId));
+    } else {
+      await tx
+        .update(listItems)
+        .set({
+          ...(rest !== null ? { quantity: rest } : {}),
+          note: removeNote(share.itemNote, share.shareNote),
+          updatedAt: new Date(),
+        })
+        .where(eq(listItems.id, share.itemId));
+      await tx.delete(itemSources).where(eq(itemSources.id, share.sourceId));
     }
-
-    // 3. Neuer Eintrag.
-    const [created] = await tx
-      .insert(listItems)
-      .values({
-        ...(clientId ? { id: clientId } : {}),
-        householdId,
-        productId,
-        quantity: parsed.quantity,
-        unit: parsed.unit,
-        note: parsed.note,
-        createdBy: userId,
-      })
-      .returning({ id: listItems.id });
-    return { item: await getItem(tx, householdId, created!.id), merged: false };
-  });
+    changed++;
+  }
+  return changed;
 }
 
 export interface ItemUpdate {

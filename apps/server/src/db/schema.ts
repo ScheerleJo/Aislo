@@ -1,5 +1,6 @@
 import { sql } from "drizzle-orm";
 import {
+  type AnyPgColumn,
   boolean,
   doublePrecision,
   integer,
@@ -169,6 +170,8 @@ export const recipes = pgTable(
     sourceUrl: text("source_url"),
     imageUrl: text("image_url"),
     servings: integer("servings"),
+    /** Foto, aus dem das Rezept erkannt wurde. */
+    uploadId: uuid("upload_id").references((): AnyPgColumn => uploads.id, { onDelete: "set null" }),
     tags: text("tags").array().notNull().default(sql`'{}'::text[]`),
     /** false = nur einmal zur Liste hinzugefügt, nicht in der Sammlung. */
     saved: boolean("saved").notNull().default(true),
@@ -218,4 +221,24 @@ export const itemSources = pgTable(
     index("item_sources_item_idx").on(t.listItemId),
     index("item_sources_recipe_idx").on(t.recipeId),
   ],
+);
+
+/** Hochgeladene Fotos (Rezepte, Einkaufszettel) mit erkanntem Text. */
+export const uploads = pgTable(
+  "uploads",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    householdId: uuid("household_id")
+      .notNull()
+      .references(() => households.id, { onDelete: "cascade" }),
+    /** Dateiname im Upload-Verzeichnis (nie ein Pfad aus der Anfrage). */
+    fileName: text("file_name").notNull(),
+    width: integer("width").notNull(),
+    height: integer("height").notNull(),
+    ocrText: text("ocr_text").notNull(),
+    ocrEngine: text("ocr_engine").notNull(),
+    createdBy: uuid("created_by").references(() => users.id, { onDelete: "set null" }),
+    createdAt: createdAt(),
+  },
+  (t) => [index("uploads_household_idx").on(t.householdId)],
 );

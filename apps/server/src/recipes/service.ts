@@ -12,8 +12,10 @@ import {
 } from "@aislo/shared";
 import { and, asc, desc, eq, ilike, inArray, isNull, or, sql } from "drizzle-orm";
 import type { Db } from "../db/index.js";
-import { itemSources, listItems, products, recipeIngredients, recipes } from "../db/schema.js";
+import { itemSources, listItems, products, recipeIngredients, recipes, uploads } from "../db/schema.js";
+import type { Config } from "../config.js";
 import { ApiError } from "../errors.js";
+import { deleteUploadIfUnused, uploadUrl } from "../ocr/service.js";
 import { addParsedItem, removeRecipeShares, type Tx } from "../list.js";
 import { extractRecipe } from "./extract.js";
 import { fetchPage, type FetchOptions } from "./fetch.js";
@@ -131,10 +133,17 @@ export async function getRecipe(db: Db | Tx, householdId: string, id: string): P
     .where(eq(products.householdId, householdId));
   const byName = new Map(known.map((p) => [p.name.toLowerCase(), p.categoryId as CategoryId]));
   const onList = await onListRecipeIds(db, [id]);
+  const [source] = await db
+    .select({ text: uploads.ocrText })
+    .from(recipes)
+    .innerJoin(uploads, eq(uploads.id, recipes.uploadId))
+    .where(eq(recipes.id, id))
+    .limit(1);
   return {
     ...row,
     createdAt: row.createdAt.toISOString(),
     onList: onList.has(id),
+    sourceText: source?.text ?? null,
     ingredients: ingredients.map((i) => {
       const categoryId = byName.get(i.name.toLowerCase()) ?? guessCategory(i.name, i.unit);
       return {
@@ -160,6 +169,7 @@ export interface NewRecipe {
   ingredients: string[];
   tags: string[];
   saved: boolean;
+  uploadId: string | null;
   addToList?: { servings: number | null; positions: number[] };
 }
 
@@ -186,6 +196,14 @@ export async function createRecipe(
         }
       }
     }
+    if (input.uploadId) {
+      const [upload] = await tx
+        .select({ id: uploads.id })
+        .from(uploads)
+        .where(and(eq(uploads.id, input.uploadId), eq(uploads.householdId, householdId)))
+        .limit(1);
+      if (!upload) throw new ApiError(404, "not_found", "Dieses Foto gibt es nicht (mehr).");
+    }
     if (!recipeId) {
       const [created] = await tx
         .insert(recipes)
@@ -193,7 +211,8 @@ export async function createRecipe(
           householdId,
           title: input.title,
           sourceUrl: input.sourceUrl,
-          imageUrl: input.imageUrl,
+          imageUrl: input.uploadId ? uploadUrl(input.uploadId) : input.imageUrl,
+          uploadId: input.uploadId,
           servings: input.servings,
           tags: input.tags,
           saved: input.saved,
@@ -309,10 +328,11 @@ export async function updateRecipe(
  * Löscht ein Rezept aus der Sammlung. Einträge auf der Liste bleiben stehen,
  * nur der Hinweis auf das Rezept verschwindet.
  */
-export async function deleteRecipe(db: Db, householdId: string, id: string) {
+export async function deleteRecipe(db: Db, config: Config, householdId: string, id: string) {
   const result = await db
     .delete(recipes)
     .where(and(eq(recipes.id, id), eq(recipes.householdId, householdId)))
-    .returning({ id: recipes.id });
+    .returning({ id: recipes.id, uploadId: recipes.uploadId });
   if (result.length === 0) throw new ApiError(404, "not_found", "Dieses Rezept gibt es nicht (mehr).");
+  if (result[0]!.uploadId) await deleteUploadIfUnused(db, config, result[0]!.uploadId);
 }

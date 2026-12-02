@@ -160,6 +160,8 @@ export interface RecipeSummaryDto {
 
 export interface RecipeDto extends RecipeSummaryDto {
   ingredients: RecipeIngredientDto[];
+  /** Bei Foto-Rezepten: der erkannte Originaltext. */
+  sourceText: string | null;
 }
 
 /** Vorschau eines Imports, noch nicht gespeichert. */
@@ -194,6 +196,8 @@ export const createRecipeRequestSchema = z.object({
     .min(1, { error: "Mindestens eine Zutat angeben." })
     .max(100),
   tags: z.array(tagSchema).max(10).default([]),
+  /** Foto aus dem Text-Import; wird als Rezeptbild verwendet. */
+  uploadId: z.uuid().nullable().default(null),
   /** false = nur einmal zur Liste, nicht in der Sammlung zeigen. */
   saved: z.boolean().default(true),
   addToList: z

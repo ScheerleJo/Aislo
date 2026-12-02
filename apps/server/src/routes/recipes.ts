@@ -6,6 +6,7 @@ import {
 } from "@aislo/shared";
 import type { FastifyInstance, FastifyRequest } from "fastify";
 import { z } from "zod";
+import type { Config } from "../config.js";
 import type { Db } from "../db/index.js";
 import { requireUser } from "../auth/plugin.js";
 import { requireHouseholdId } from "../households.js";
@@ -25,7 +26,7 @@ import {
 const idParams = z.object({ id: z.uuid({ error: "Ungültige ID." }) });
 const listQuery = z.object({ q: z.string().max(100).optional() });
 
-export function recipeRoutes(db: Db, realtime: Realtime, fetchOptions?: FetchOptions) {
+export function recipeRoutes(db: Db, config: Config, realtime: Realtime, fetchOptions?: FetchOptions) {
   return async (app: FastifyInstance) => {
     const context = async (request: FastifyRequest) => {
       const user = requireUser(request);
@@ -74,7 +75,7 @@ export function recipeRoutes(db: Db, realtime: Realtime, fetchOptions?: FetchOpt
     app.delete("/recipes/:id", async (request, reply) => {
       const { user, householdId } = await context(request);
       const { id } = idParams.parse(request.params);
-      await deleteRecipe(db, householdId, id);
+      await deleteRecipe(db, config, householdId, id);
       changed(householdId, user.id);
       return reply.status(204).send();
     });

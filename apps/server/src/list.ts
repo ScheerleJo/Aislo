@@ -186,6 +186,20 @@ export async function addItem(
   });
 }
 
+/** Mehrere Zeilen auf einmal (z. B. abfotografierter Einkaufszettel), in einer Transaktion. */
+export async function addItems(db: Db, householdId: string, userId: string, texts: string[]) {
+  return db.transaction(async (tx) => {
+    let added = 0;
+    let merged = 0;
+    for (const text of texts) {
+      const result = await addParsedItem(tx, householdId, userId, parseItemText(text));
+      if (result.merged) merged++;
+      else added++;
+    }
+    return { added, merged };
+  });
+}
+
 /**
  * Fügt einen bereits zerlegten Eintrag hinzu (auch für Rezept-Zutaten).
  * Mit `recipeId` wird der Anteil des Rezepts vermerkt, damit er sich später

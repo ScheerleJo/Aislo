@@ -115,6 +115,14 @@ export default function NewRecipeScreen() {
       <Title>Rezept hinzufügen</Title>
 
       <View style={[styles.tabs, { borderColor: t.border }]}>
+        <Pressable
+          accessibilityRole="tab"
+          aria-selected={false}
+          onPress={() => router.push("/foto")}
+          style={styles.tab}
+        >
+          <Text style={{ color: t.text }}>Foto</Text>
+        </Pressable>
         {(["link", "hand"] as const).map((m) => (
           <Pressable
             key={m}

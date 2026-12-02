@@ -1,6 +1,7 @@
 import {
   CATEGORIES,
   addItemRequestSchema,
+  bulkAddRequestSchema,
   updateItemRequestSchema,
   type AddItemResponse,
   type ListResponse,
@@ -10,7 +11,7 @@ import { z } from "zod";
 import type { Db } from "../db/index.js";
 import { requireUser } from "../auth/plugin.js";
 import { requireHouseholdId } from "../households.js";
-import { addItem, clearChecked, deleteItem, getList, getProducts, updateItem } from "../list.js";
+import { addItem, addItems, clearChecked, deleteItem, getList, getProducts, updateItem } from "../list.js";
 import type { Realtime } from "../realtime.js";
 
 const idParams = z.object({ id: z.uuid({ error: "Ungültige ID." }) });
@@ -43,6 +44,14 @@ export function listRoutes(db: Db, realtime: Realtime) {
       const result: AddItemResponse = await addItem(db, householdId, user.id, input.text, input.id);
       changed(householdId, user.id);
       return reply.status(result.merged ? 200 : 201).send(result);
+    });
+
+    app.post("/list/items/bulk", async (request) => {
+      const { user, householdId } = await context(request);
+      const { texts } = bulkAddRequestSchema.parse(request.body);
+      const result = await addItems(db, householdId, user.id, texts);
+      changed(householdId, user.id);
+      return result;
     });
 
     app.patch("/list/items/:id", async (request) => {

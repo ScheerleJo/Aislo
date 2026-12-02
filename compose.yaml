@@ -18,6 +18,10 @@ services:
       COOKIE_SECURE: ${COOKIE_SECURE:-true}
       ALLOW_REGISTRATION: ${ALLOW_REGISTRATION:-true}
       LOG_LEVEL: ${LOG_LEVEL:-info}
+      # Optional: KI-Texterkennung für Fotos (liest auch Handschrift).
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+    volumes:
+      - uploads:/data/uploads
     ports:
       - "${AISLO_PORT:-3000}:3000"
 
@@ -38,3 +42,4 @@ services:
 
 volumes:
   db-data:
+  uploads:

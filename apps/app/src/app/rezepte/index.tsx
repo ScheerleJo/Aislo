@@ -1,7 +1,7 @@
 import { router } from "expo-router";
 import { useEffect, useState } from "react";
 import { Image, Pressable, StyleSheet, Text, View } from "react-native";
-import { ApiError } from "../../lib/api";
+import { ApiError, assetUrl } from "../../lib/api";
 import { useRecipes } from "../../lib/recipes";
 import { BackLink } from "../../ui/BackLink";
 import { Body, Button, ErrorBanner, Field, Screen, Title } from "../../ui/components";
@@ -46,7 +46,7 @@ export default function RecipesScreen() {
           ]}
         >
           {r.imageUrl ? (
-            <Image source={{ uri: r.imageUrl }} style={styles.image} accessibilityIgnoresInvertColors />
+            <Image source={{ uri: assetUrl(r.imageUrl)! }} style={styles.image} accessibilityIgnoresInvertColors />
           ) : (
             <View style={[styles.image, { backgroundColor: t.accentSoft }]} />
           )}

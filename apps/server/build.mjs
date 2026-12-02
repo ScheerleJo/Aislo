@@ -10,7 +10,7 @@ await build({
   target: "node22",
   format: "esm",
   sourcemap: true,
-  external: ["@node-rs/argon2", "pg", "pg-native"],
+  external: ["@node-rs/argon2", "pg", "pg-native", "sharp"],
   banner: {
     js: "import { createRequire as __cr } from 'node:module'; const require = __cr(import.meta.url);",
   },

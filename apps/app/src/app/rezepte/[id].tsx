@@ -2,7 +2,7 @@ import { router, useLocalSearchParams } from "expo-router";
 import { useEffect, useState } from "react";
 import { Image, Linking, StyleSheet, Text } from "react-native";
 import { IngredientPicker, ServingsStepper, type PickerIngredient } from "../../features/IngredientPicker";
-import { ApiError } from "../../lib/api";
+import { ApiError, assetUrl } from "../../lib/api";
 import {
   useAddRecipeToList,
   useDeleteRecipe,
@@ -27,6 +27,7 @@ export default function RecipeDetailScreen() {
   const [tags, setTags] = useState("");
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [done, setDone] = useState<string | null>(null);
+  const [showSource, setShowSource] = useState(false);
 
   useEffect(() => {
     if (recipe.data) setTags(recipe.data.tags.join(", "));
@@ -58,7 +59,7 @@ export default function RecipeDetailScreen() {
   return (
     <Screen>
       <BackLink title="Rezepte" fallback="/rezepte" />
-      {r.imageUrl ? <Image source={{ uri: r.imageUrl }} style={styles.hero} /> : null}
+      {r.imageUrl ? <Image source={{ uri: assetUrl(r.imageUrl)! }} style={styles.hero} /> : null}
       <Text style={{ color: t.text, fontSize: 24, fontWeight: "700" }}>{r.title}</Text>
       {r.sourceUrl ? (
         <Button title="Rezept auf der Originalseite öffnen ↗" variant="link" onPress={() => Linking.openURL(r.sourceUrl!)} />
@@ -106,6 +107,21 @@ export default function RecipeDetailScreen() {
           />
         ) : null}
       </Card>
+
+      {r.sourceText ? (
+        <Card>
+          <Button
+            title={showSource ? "Erkannten Originaltext ausblenden" : "Erkannten Originaltext anzeigen"}
+            variant="link"
+            onPress={() => setShowSource((v) => !v)}
+          />
+          {showSource ? (
+            <Text selectable style={{ color: t.textMuted, fontSize: 14, lineHeight: 20 }}>
+              {r.sourceText}
+            </Text>
+          ) : null}
+        </Card>
+      ) : null}
 
       {r.saved ? (
         <Field

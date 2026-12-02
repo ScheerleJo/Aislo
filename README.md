@@ -3,7 +3,7 @@
 Einkaufsliste für den Haushalt: Liste frei schreiben, Rezepte importieren, und im
 Laden in der Reihenfolge des Laufwegs der jeweiligen Filiale abhaken.
 
-**Stand:** Meilenstein 3: Rezepte und Rezeptsammlung.
+**Stand:** Meilenstein 4: Text aus Fotos.
 
 **Einkaufsliste**
 - Freie Eingabe mit Mengen-Erkennung: „500g Hackfleisch“, „1,5 kg Kartoffeln“,
@@ -20,6 +20,16 @@ Laden in der Reihenfolge des Laufwegs der jeweiligen Filiale abhaken.
 - Rezeptsammlung mit Suche und Tags; Rezepte auch von Hand anlegen
 - Jeder Listeneintrag zeigt, für welches Rezept er ist; „Von der Liste nehmen“
   zieht genau den Anteil des Rezepts wieder ab
+
+**Text aus Fotos**
+- Kochbuchseite, Screenshot oder Einkaufszettel fotografieren; die App erkennt,
+  ob es ein Rezept oder ein Zettel ist, und zeigt jede Zeile zum Korrigieren an
+- Erkennung lokal mit Tesseract (Deutsch), auch bei zweispaltigen Kochbüchern;
+  unsicher gelesene Zeilen sind markiert
+- Optional mit KI (Claude): liest auch Handschrift. Nur aktiv, wenn ein
+  `ANTHROPIC_API_KEY` gesetzt ist; fällt bei Fehlern auf Tesseract zurück
+- Fotos werden verkleinert, nach EXIF gedreht und ohne Metadaten (z. B. GPS)
+  im Volume `uploads` gespeichert
 
 ## Aufbau
 
@@ -66,6 +76,10 @@ Neue Haushaltsmitglieder brauchen dann vorübergehend wieder `true`.
 **Update:** `git pull && docker compose up -d --build`. Datenbank-Migrationen
 laufen beim Start automatisch.
 
+**Backup:** Zu sichern sind zwei Docker-Volumes: `db-data` (Datenbank) und
+`uploads` (Fotos). Am einfachsten über ein Proxmox-Backup des ganzen Containers
+bzw. der VM.
+
 ### Konfiguration (`.env`)
 
 | Variable | Standard | Bedeutung |
@@ -75,10 +89,13 @@ laufen beim Start automatisch.
 | `ALLOW_REGISTRATION` | `true` | Neue Accounts erlauben |
 | `COOKIE_SECURE` | `true` | Cookies nur über HTTPS; `false` nur zum Testen ohne HTTPS |
 | `LOG_LEVEL` | `info` | `debug` für mehr Details |
+| `ANTHROPIC_API_KEY` | leer | Optional: KI-Texterkennung für Fotos. Fotos gehen dann an die Anthropic-API (ca. 1–2 Cent pro Foto mit Claude Opus 5.5) |
 
 ## Entwicklung
 
-Voraussetzungen: Node 22, Docker (für Postgres).
+Voraussetzungen: Node 22, Docker (für Postgres), Tesseract mit deutschem
+Sprachpaket für die Fototests (`apt install tesseract-ocr tesseract-ocr-deu`;
+ohne Tesseract werden diese Tests übersprungen).
 
 ```bash
 npm install
@@ -124,6 +141,9 @@ EXPO_PUBLIC_API_URL=http://localhost:3000 npm run dev:app  # App auf :8081
 | `GET` / `PATCH` / `DELETE` | `/api/recipes/:id` | Rezept lesen, Titel/Tags ändern, löschen |
 | `POST` | `/api/recipes/:id/add-to-list` | Zutaten (skaliert) auf die Liste |
 | `POST` | `/api/recipes/:id/remove-from-list` | Anteil des Rezepts wieder abziehen |
+| `POST` | `/api/uploads` | Foto hochladen (multipart, Feld `image`, max. 15 MB), Text erkennen |
+| `GET` | `/api/uploads/:id` | Gespeichertes Foto (nur im eigenen Haushalt) |
+| `POST` | `/api/list/items/bulk` | Mehrere Einträge auf einmal (`{ texts }`) |
 | `WS` | `/api/ws` | Meldet `list.changed`, sobald jemand im Haushalt etwas ändert |
 
 Die Anmeldung läuft über ein httpOnly-Session-Cookie. Native Apps können

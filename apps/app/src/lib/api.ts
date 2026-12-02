@@ -15,6 +15,7 @@ import type {
   RecipeDto,
   RecipePreviewDto,
   RecipeSummaryDto,
+  OcrResultDto,
 } from "@aislo/shared";
 
 /**
@@ -37,12 +38,14 @@ export class ApiError extends Error {
 
 async function request<T>(method: string, path: string, body?: unknown): Promise<T> {
   let res: Response;
+  const isForm = typeof FormData !== "undefined" && body instanceof FormData;
   try {
     res = await fetch(`${BASE_URL}/api${path}`, {
       method,
       credentials: "include",
-      headers: body === undefined ? undefined : { "content-type": "application/json" },
-      body: body === undefined ? undefined : JSON.stringify(body),
+      // Bei FormData setzt der Browser den Content-Type samt Boundary selbst.
+      headers: body === undefined || isForm ? undefined : { "content-type": "application/json" },
+      body: body === undefined ? undefined : isForm ? (body as FormData) : JSON.stringify(body),
     });
   } catch {
     throw new ApiError(0, "network_error", "Keine Verbindung zum Server.");
@@ -92,7 +95,15 @@ export const api = {
   addRecipeToList: (id: string, input: AddRecipeToListRequest) =>
     request<AddRecipeToListResponse>("POST", `/recipes/${id}/add-to-list`, input),
   removeRecipeFromList: (id: string) => request<{ removed: number }>("POST", `/recipes/${id}/remove-from-list`),
+  uploadImage: (form: FormData) => request<OcrResultDto>("POST", "/uploads", form),
+  addItems: (texts: string[]) => request<{ added: number; merged: number }>("POST", "/list/items/bulk", { texts }),
 };
+
+/** Bilder vom eigenen Server ("/api/uploads/…") brauchen in der Entwicklung die API-Adresse davor. */
+export function assetUrl(url: string | null): string | null {
+  if (!url) return null;
+  return url.startsWith("/") ? `${BASE_URL}${url}` : url;
+}
 
 /** WebSocket-Adresse passend zur API (wss:// hinter HTTPS). */
 export function websocketUrl(): string {

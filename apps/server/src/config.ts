@@ -25,6 +25,17 @@ const envSchema = z.object({
   /** Ordner mit dem Web-Build der App; wird vom Server mit ausgeliefert. */
   WEB_DIST: z.string().optional(),
   LOG_LEVEL: z.enum(["fatal", "error", "warn", "info", "debug", "trace"]).default("info"),
+  /** Ablage für hochgeladene Fotos (im Docker-Image ein Volume). */
+  UPLOAD_DIR: z.string().default("./data/uploads"),
+  /** Tesseract-Programm und Sprache für die Texterkennung. */
+  TESSERACT_BIN: z.string().default("tesseract"),
+  OCR_LANG: z.string().default("deu"),
+  /**
+   * Optional: mit einem Anthropic-API-Schlüssel liest Claude die Fotos
+   * (erkennt auch Handschrift). Ohne Schlüssel bleibt alles lokal (Tesseract).
+   */
+  ANTHROPIC_API_KEY: z.string().optional(),
+  AI_OCR_MODEL: z.string().default("claude-opus-5-5"),
 });
 
 export type Config = z.infer<typeof envSchema>;

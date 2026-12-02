@@ -12,9 +12,11 @@ function quantityPrefix(text: string, name: string): string {
 export function AddBar({
   products,
   onAdd,
+  onPhoto,
 }: {
   products: ProductDto[];
   onAdd: (text: string) => void;
+  onPhoto?: () => void;
 }) {
   const t = useTheme();
   const [text, setText] = useState("");
@@ -62,6 +64,16 @@ export function AddBar({
           autoCorrect={false}
           style={[styles.input, { color: t.text }]}
         />
+        {onPhoto ? (
+          <Pressable
+            accessibilityRole="button"
+            aria-label="Foto"
+            onPress={onPhoto}
+            style={[styles.add, { backgroundColor: t.accentSoft }]}
+          >
+            <Text style={{ fontSize: 20 }}>📷</Text>
+          </Pressable>
+        ) : null}
         <Pressable
           accessibilityRole="button"
           aria-label="Hinzufügen"
@@ -93,7 +105,7 @@ const styles = StyleSheet.create({
   bar: { flexDirection: "row", alignItems: "center", borderWidth: 2, borderRadius: radius, paddingLeft: space.md },
   // Der grüne Rahmen der Leiste zeigt den Fokus schon; kein zweiter Browser-Rahmen.
   input: { flex: 1, fontSize: 17, paddingVertical: 14, outlineStyle: "none" } as object,
-  add: { width: 44, height: 44, margin: 4, borderRadius: radius - 4, alignItems: "center", justifyContent: "center" },
+  add: { width: 44, height: 44, margin: 4, marginLeft: 0, borderRadius: radius - 4, alignItems: "center", justifyContent: "center" },
   chips: { flexDirection: "row", flexWrap: "wrap", gap: space.sm },
   chip: { paddingHorizontal: 12, paddingVertical: 8, borderRadius: 999 },
 });

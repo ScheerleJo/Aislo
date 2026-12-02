@@ -6,6 +6,7 @@ import cors from "@fastify/cors";
 import rateLimit from "@fastify/rate-limit";
 import fastifyStatic from "@fastify/static";
 import websocket from "@fastify/websocket";
+import multipart from "@fastify/multipart";
 import type { Config } from "./config.js";
 import type { Db } from "./db/index.js";
 import { notFoundBody, registerErrorHandling } from "./errors.js";
@@ -14,6 +15,7 @@ import { authRoutes } from "./routes/auth.js";
 import { householdRoutes } from "./routes/households.js";
 import { listRoutes } from "./routes/list.js";
 import { recipeRoutes } from "./routes/recipes.js";
+import { MAX_UPLOAD_BYTES, uploadRoutes } from "./routes/uploads.js";
 import type { FetchOptions } from "./recipes/fetch.js";
 import { wsRoutes } from "./routes/ws.js";
 import { Realtime } from "./realtime.js";
@@ -48,6 +50,7 @@ export async function buildApp(
     keyGenerator: (request) => request.ip ?? "unknown",
   });
   await app.register(websocket);
+  await app.register(multipart, { limits: { fileSize: MAX_UPLOAD_BYTES, files: 1 } });
   registerAuth(app, db, config);
   const realtime = new Realtime();
   app.decorate("realtime", realtime);
@@ -59,7 +62,8 @@ export async function buildApp(
       await api.register(authRoutes(db, config));
       await api.register(householdRoutes(db));
       await api.register(listRoutes(db, realtime));
-      await api.register(recipeRoutes(db, realtime, extra.fetchOptions));
+      await api.register(recipeRoutes(db, config, realtime, extra.fetchOptions));
+      await api.register(uploadRoutes(db, config));
       await api.register(wsRoutes(db, config, realtime));
     },
     { prefix: "/api" },

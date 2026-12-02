@@ -112,7 +112,11 @@ export default function ListScreen() {
         </Pressable>
       </View>
 
-      <AddBar products={products.data ?? []} onAdd={(text) => add.mutate(text)} />
+      <AddBar
+        products={products.data ?? []}
+        onAdd={(text) => add.mutate(text)}
+        onPhoto={() => router.push("/foto")}
+      />
       <ErrorBanner message={errorMessage} />
 
       {list.isPending ? (

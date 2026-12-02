@@ -41,18 +41,32 @@ export async function buildApp(
   });
 
   registerErrorHandling(app);
+  // Grundlegende Sicherheits-Header (HTTPS/HSTS übernimmt der Reverse Proxy).
+  app.addHook("onSend", async (request, reply) => {
+    reply.header("x-content-type-options", "nosniff");
+    reply.header("referrer-policy", "same-origin");
+    reply.header("x-frame-options", "DENY");
+    reply.header("permissions-policy", "camera=(self), microphone=(), geolocation=()");
+    if (request.url.startsWith("/api/") && !reply.hasHeader("cache-control")) {
+      reply.header("cache-control", "no-store");
+    }
+  });
   await app.register(cookie);
   if (config.CORS_ORIGINS.length > 0) {
     await app.register(cors, { origin: config.CORS_ORIGINS, credentials: true });
   }
-  await app.register(rateLimit, {
-    max: 300,
-    timeWindow: "1 minute",
-    keyGenerator: (request) => request.ip ?? "unknown",
-  });
   await app.register(websocket);
   await app.register(multipart, { limits: { fileSize: MAX_UPLOAD_BYTES, files: 1 } });
   registerAuth(app, db, config);
+  // Nach der Anmeldeprüfung zählen: angemeldete Anfragen pro Person, sonst pro IP.
+  // Hinter Twingate/Reverse Proxy teilen sich oft alle Geräte eines Haushalts
+  // eine IP; ein IP-Limit würde dann die ganze Familie gemeinsam bremsen.
+  await app.register(rateLimit, {
+    max: config.RATE_LIMIT_PER_MINUTE,
+    timeWindow: "1 minute",
+    hook: "preHandler",
+    keyGenerator: (request) => (request.user ? `user:${request.user.id}` : `ip:${request.ip ?? "unknown"}`),
+  });
   const realtime = new Realtime();
   app.decorate("realtime", realtime);
   app.addHook("onClose", async () => realtime.closeAll());
@@ -76,7 +90,19 @@ export async function buildApp(
       ? path.resolve(config.WEB_DIST)
       : null;
   if (webDist) {
-    await app.register(fastifyStatic, { root: webDist, wildcard: false });
+    await app.register(fastifyStatic, {
+      root: webDist,
+      wildcard: false,
+      // Dateien mit Hash im Namen ändern sich nie; alles andere immer frisch
+      // prüfen, damit Updates (index.html, Service Worker) sofort ankommen.
+      setHeaders: (res, filePath) => {
+        res.header(
+          "cache-control",
+          /[\\/]_expo[\\/]static[\\/]/.test(filePath) ? "public, max-age=31536000, immutable" : "no-cache",
+        );
+        if (filePath.endsWith(".webmanifest")) res.header("content-type", "application/manifest+json");
+      },
+    });
   }
 
   app.setNotFoundHandler((request, reply) => {
@@ -85,7 +111,7 @@ export async function buildApp(
     const pathname = request.url.split("?")[0] ?? "";
     const isAppRoute = !pathname.startsWith("/api/") && !/\.[a-z0-9]+$/i.test(pathname);
     if (webDist && request.method === "GET" && isAppRoute) {
-      return reply.sendFile("index.html");
+      return reply.header("cache-control", "no-cache").sendFile("index.html");
     }
     return reply.status(404).send(notFoundBody(request.method, request.url));
   });

@@ -144,3 +144,20 @@ describe("Login und Logout", () => {
     expect(last).toBe(429);
   });
 });
+
+describe("Rate-Limit", () => {
+  it("zählt angemeldete Anfragen pro Person, nicht pro IP", async () => {
+    const limited = await setup({ RATE_LIMIT_PER_MINUTE: "5" });
+    try {
+      const a = await registerUser(limited.app);
+      const b = await registerUser(limited.app);
+      const me = (cookie: string) => limited.app.inject({ method: "GET", url: "/api/me", headers: { cookie } });
+      for (let i = 0; i < 5; i++) expect((await me(a.cookie)).statusCode).toBe(200);
+      expect((await me(a.cookie)).statusCode).toBe(429);
+      // Gleiche IP (inject), andere Person: eigenes Kontingent
+      expect((await me(b.cookie)).statusCode).toBe(200);
+    } finally {
+      await limited.close();
+    }
+  });
+});

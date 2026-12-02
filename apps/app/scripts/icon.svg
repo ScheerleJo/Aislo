@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <!-- Hintergrund füllt die ganze Fläche (für "maskable"-Icons auf Android) -->
+  <rect width="512" height="512" fill="#2f7d4f"/>
+  <!-- Korb, innerhalb der sicheren Zone (mittlere 80 %) -->
+  <g fill="none" stroke="#ffffff" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M150 210 L200 130 M362 210 L312 130" stroke-width="26"/>
+    <path d="M118 210 H394 L366 372 Q362 392 342 392 H170 Q150 392 146 372 Z" stroke-width="26" fill="#ffffff" fill-opacity="0.12"/>
+    <path d="M196 300 L240 342 L318 258" stroke-width="30"/>
+  </g>
+</svg>

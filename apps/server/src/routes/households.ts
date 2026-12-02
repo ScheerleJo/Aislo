@@ -22,7 +22,7 @@ export function householdRoutes(db: Db) {
     app.post(
       "/households/join",
       // Einladungscodes nicht durchprobieren lassen.
-      { config: { rateLimit: { max: 10, timeWindow: "1 minute" } } },
+      { config: { rateLimit: { max: 10, timeWindow: "1 minute", keyGenerator: (r: { ip?: string }) => `join:${r.ip ?? "unknown"}` } } },
       async (request) => {
         const user = requireUser(request);
         const { inviteCode } = joinHouseholdRequestSchema.parse(request.body);

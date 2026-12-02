@@ -3,7 +3,8 @@
 Einkaufsliste für den Haushalt: Liste frei schreiben, Rezepte importieren, und im
 Laden in der Reihenfolge des Laufwegs der jeweiligen Filiale abhaken.
 
-**Stand:** Meilenstein 5: Einkaufen-Modus mit Laufweg pro Filiale, offline.
+**Stand:** Meilenstein 6: als App installierbar, startet offline, nächtliche Backups.
+Bereit für den Alltagstest (siehe „Die erste Woche“ unten).
 
 **Einkaufsliste**
 - Freie Eingabe mit Mengen-Erkennung: „500g Hackfleisch“, „1,5 kg Kartoffeln“,
@@ -33,8 +34,7 @@ Laden in der Reihenfolge des Laufwegs der jeweiligen Filiale abhaken.
 - Offline: Abhaken, Einkauf starten und abschließen landen in einem
   Postausgang im Browser und werden in Reihenfolge übertragen, sobald wieder
   Netz da ist; Liste, Filialen und Laufwege werden lokal gespeichert.
-  Die App bei fehlendem Netz *neu laden* geht erst mit Meilenstein 6
-  (Service Worker); eine bereits geöffnete App funktioniert im Funkloch.
+  Dank Service Worker startet die installierte App auch ganz ohne Netz.
 
 **Text aus Fotos**
 - Kochbuchseite, Screenshot oder Einkaufszettel fotografieren; die App erkennt,
@@ -88,12 +88,31 @@ auch unterwegs auflöst.
 `ALLOW_REGISTRATION=false` setzen und `docker compose up -d` ausführen.
 Neue Haushaltsmitglieder brauchen dann vorübergehend wieder `true`.
 
+**App aufs Handy:** Seite im Browser öffnen und anmelden, dann
+- Android (Chrome): Menü ⋮ → „App installieren“
+- iPhone (Safari): Teilen → „Zum Home-Bildschirm“
+
+Die App startet danach wie eine normale App und funktioniert auch ohne Netz.
+Gibt es eine neue Version auf dem Server, erscheint unten „Neue Version
+verfügbar – Aktualisieren“; eine offene App wird nie ungefragt neu geladen.
+
 **Update:** `git pull && docker compose up -d --build`. Datenbank-Migrationen
 laufen beim Start automatisch.
 
-**Backup:** Zu sichern sind zwei Docker-Volumes: `db-data` (Datenbank) und
-`uploads` (Fotos). Am einfachsten über ein Proxmox-Backup des ganzen Containers
-bzw. der VM.
+**Backup:** Der Dienst `backup` sichert jede Nacht um 3 Uhr (`BACKUP_HOUR`)
+Datenbank und Fotos nach `./backups` neben der `compose.yaml` und behält
+14 Tage (`BACKUP_KEEP_DAYS`). Beim Start wird gesichert, wenn die letzte
+Sicherung älter als ein Tag ist.
+
+```bash
+docker compose run --rm backup once                 # sofort sichern
+ls backups/                                         # aislo-<Datum>.dump, uploads-<Datum>.tar.gz
+./scripts/restore.sh backups/aislo-2026-12-02_0300.dump   # wiederherstellen (fragt nach)
+```
+
+`./backups` liegt auf demselben Server. Gegen Plattenausfall den Ordner
+zusätzlich woanders hin kopieren (z. B. Proxmox-Backup des Containers bzw. der
+VM auf ein NAS oder `rsync`).
 
 ### Konfiguration (`.env`)
 
@@ -104,6 +123,9 @@ bzw. der VM.
 | `ALLOW_REGISTRATION` | `true` | Neue Accounts erlauben |
 | `COOKIE_SECURE` | `true` | Cookies nur über HTTPS; `false` nur zum Testen ohne HTTPS |
 | `LOG_LEVEL` | `info` | `debug` für mehr Details |
+| `TZ` | `Europe/Berlin` | Zeitzone für die nächtliche Sicherung |
+| `BACKUP_HOUR` | `3` | Uhrzeit der Sicherung |
+| `BACKUP_KEEP_DAYS` | `14` | So viele Tage bleiben Sicherungen liegen |
 | `ANTHROPIC_API_KEY` | leer | Optional: KI-Texterkennung für Fotos. Fotos gehen dann an die Anthropic-API (ca. 1–2 Cent pro Foto mit Claude Opus 5.5) |
 
 ## Entwicklung
@@ -177,3 +199,15 @@ werden interne Adressen abgelehnt: private IP-Bereiche, `localhost`,
 `.local`/`.lan`/`.home`, Ports außer 80/443. Geprüft wird nach der
 DNS-Auflösung und bei jeder Weiterleitung. Seiten sind auf 5 MB und
 10 Sekunden begrenzt.
+
+## Die erste Woche (Alltagstest)
+
+1. Server einrichten (siehe oben), beide Accounts anlegen, dann
+   `ALLOW_REGISTRATION=false` setzen.
+2. App auf beiden Handys installieren und einmal öffnen, solange Netz da ist.
+3. Eure Filialen anlegen und die Bereiche einmal grob in die Reihenfolge eures
+   Laufwegs bringen (Einstellungen → Filialen und Laufwege).
+4. Eine Woche lang alles über Aislo: schreiben, Rezepte importieren, im Laden
+   abhaken, Einkauf abschließen. Die Sortierung wird mit jedem Einkauf besser.
+5. Was stört oder fehlt, als Kommentar ins Planungsdokument schreiben.
+6. Einmal prüfen, ob in `./backups` jeden Morgen neue Dateien liegen.

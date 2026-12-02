@@ -125,14 +125,28 @@ describe("Auslieferung der Web-App", () => {
     const dir = await mkdtemp(path.join(tmpdir(), "aislo-web-"));
     await writeFile(path.join(dir, "index.html"), "<!doctype html><title>Aislo</title>");
     await writeFile(path.join(dir, "app.js"), "console.log(1)");
+    const { mkdir } = await import("node:fs/promises");
+    await mkdir(path.join(dir, "_expo/static/js/web"), { recursive: true });
+    await writeFile(path.join(dir, "_expo/static/js/web/entry-abc.js"), "1");
     const web = await setup({ WEB_DIST: dir });
     try {
       const route = await web.app.inject({ method: "GET", url: "/haushalt?x=1" });
       expect(route.statusCode).toBe(200);
       expect(route.body).toContain("<title>Aislo</title>");
 
+      expect(route.headers["cache-control"]).toBe("no-cache");
+      expect(route.headers["x-frame-options"]).toBe("DENY");
+
       const asset = await web.app.inject({ method: "GET", url: "/app.js" });
       expect(asset.body).toBe("console.log(1)");
+      expect(asset.headers["cache-control"]).toBe("no-cache");
+
+      const hashed = await web.app.inject({ method: "GET", url: "/_expo/static/js/web/entry-abc.js" });
+      expect(hashed.headers["cache-control"]).toBe("public, max-age=31536000, immutable");
+
+      const apiRes = await web.app.inject({ method: "GET", url: "/api/health" });
+      expect(apiRes.headers["cache-control"]).toBe("no-store");
+      expect(apiRes.headers["x-content-type-options"]).toBe("nosniff");
 
       const missing = await web.app.inject({ method: "GET", url: "/_expo/static/js/web/alt.js" });
       expect(missing.statusCode).toBe(404);

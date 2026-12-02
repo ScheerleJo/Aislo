@@ -1,11 +1,13 @@
 import { CHAINS, categoryName, formatQuantity, sortForStore, type ListItemDto } from "@aislo/shared";
 import { router } from "expo-router";
-import { useMemo, useState } from "react";
+import { useQueryClient } from "@tanstack/react-query";
+import { useEffect, useMemo, useState } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
+import { api } from "../lib/api";
 import { useList, useLiveSync } from "../lib/list";
 import { applyOutbox, enqueue, useOutbox } from "../lib/outbox";
 import { useMe } from "../lib/session";
-import { finishShopping, startShopping, useActiveTrip, useStoreLayout, useStores } from "../lib/stores";
+import { finishShopping, layoutKey, startShopping, useActiveTrip, useStoreLayout, useStores } from "../lib/stores";
 import { BackLink } from "../ui/BackLink";
 import { Body, Button, Card, Loading, Screen, Title } from "../ui/components";
 import { radius, space, useTheme } from "../ui/theme";
@@ -39,6 +41,13 @@ function ShopRow({ item, onPress }: { item: ListItemDto; onPress: () => void }) 
 function StorePicker() {
   const t = useTheme();
   const stores = useStores();
+  const client = useQueryClient();
+  // Laufwege aller Filialen vorab laden, solange Netz da ist (für den Laden ohne Empfang).
+  useEffect(() => {
+    for (const s of stores.data ?? []) {
+      void client.prefetchQuery({ queryKey: layoutKey(s.id), queryFn: () => api.storeLayout(s.id) });
+    }
+  }, [stores.data, client]);
   if (stores.isPending) return <Loading />;
   return (
     <Screen>
@@ -85,16 +94,19 @@ export default function ShoppingScreen() {
   const [finishing, setFinishing] = useState(false);
 
   const store = stores.data?.find((s) => s.id === trip?.storeId) ?? layout.data?.store;
+  // Fehlt der gelernte Laufweg (offline, Filiale nie geöffnet), reicht die
+  // Bereichs-Reihenfolge aus der gespeicherten Filialliste.
+  const effectiveLayout = layout.data ?? (store ? { store, ranks: [] } : null);
   const view = useMemo(() => {
-    if (!layout.data) return null;
-    return sortForStore(applyOutbox(list.data?.items ?? [], outbox), layout.data);
-  }, [layout.data, list.data, outbox]);
+    if (!effectiveLayout) return null;
+    return sortForStore(applyOutbox(list.data?.items ?? [], outbox), effectiveLayout);
+  }, [effectiveLayout, list.data, outbox]);
 
   if (!trip) return <StorePicker />;
   if (!view || !store) {
-    return layout.isError ? (
+    return !store && stores.isFetched ? (
       <Screen>
-        <Body muted>Die Filiale konnte nicht geladen werden. Ohne Netz geht das erst, wenn sie einmal geladen war.</Body>
+        <Body muted>Diese Filiale gibt es nicht mehr.</Body>
         <Button title="Andere Filiale wählen" onPress={() => finishShopping(false)} />
       </Screen>
     ) : (
@@ -122,7 +134,8 @@ export default function ShoppingScreen() {
       </View>
       {outbox.length > 0 ? (
         <Body muted>
-          {outbox.length} {outbox.length === 1 ? "Haken wartet" : "Haken warten"} auf Netz und werden automatisch übertragen.
+          {outbox.length} {outbox.length === 1 ? "Änderung wartet" : "Änderungen warten"} auf Netz und{" "}
+          {outbox.length === 1 ? "wird" : "werden"} automatisch übertragen.
         </Body>
       ) : null}
 

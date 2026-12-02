@@ -6,3 +6,4 @@ web-build/
 .env
 .DS_Store
 coverage/
+backups/

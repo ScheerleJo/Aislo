@@ -17,6 +17,8 @@ const envSchema = z.object({
   /** X-Forwarded-For vom Reverse Proxy vertrauen (für Rate-Limits, Logs). */
   TRUST_PROXY: bool(false),
   SESSION_TTL_DAYS: z.coerce.number().int().positive().default(180),
+  /** Anfragen pro Minute und angemeldeter Person (ohne Anmeldung: pro IP). */
+  RATE_LIMIT_PER_MINUTE: z.coerce.number().int().positive().default(600),
   /** Kommagetrennte Origins für CORS, nur für die Entwicklung (Expo-Dev-Server). */
   CORS_ORIGINS: z
     .string()

@@ -18,7 +18,7 @@ import { clearSessionCookie, requireUser, setSessionCookie } from "../auth/plugi
 export function authRoutes(db: Db, config: Config) {
   return async (app: FastifyInstance) => {
     // Strengeres Limit gegen Passwort-Raten.
-    const rateLimit = { max: 10, timeWindow: "1 minute" };
+    const rateLimit = { max: 10, timeWindow: "1 minute", keyGenerator: (r: { ip?: string }) => `auth:${r.ip ?? "unknown"}` };
 
     app.post("/auth/register", { config: { rateLimit } }, async (request, reply) => {
       if (!config.ALLOW_REGISTRATION) {

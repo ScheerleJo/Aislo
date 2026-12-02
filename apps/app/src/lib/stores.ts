@@ -10,7 +10,9 @@ export const storesKey = ["stores"] as const;
 export const layoutKey = (id: string) => ["layout", id] as const;
 
 export function useStores() {
-  return useQuery({ queryKey: storesKey, queryFn: api.stores, staleTime: 5 * 60_000 });
+  // Bei jedem Öffnen im Hintergrund neu laden (z. B. Filiale vom anderen Gerät);
+  // ohne Netz bleibt die gespeicherte Version nutzbar.
+  return useQuery({ queryKey: storesKey, queryFn: api.stores, staleTime: 0 });
 }
 
 export function useStoreLayout(id: string | undefined) {

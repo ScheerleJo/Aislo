@@ -1,0 +1,66 @@
+# Aislo auf dem eigenen Server.
+#   cp .env.example .env   # Passwort setzen
+#   docker compose up -d --build
+# Im Nginx Proxy Manager einen Proxy Host auf <Server-IP>:${AISLO_PORT} anlegen
+# (SSL an, Websockets an).
+
+services:
+  aislo:
+    build: .
+    image: aislo:latest
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: postgres://aislo:${POSTGRES_PASSWORD:?POSTGRES_PASSWORD in .env setzen}@db:5432/aislo
+      TRUST_PROXY: "true"
+      COOKIE_SECURE: ${COOKIE_SECURE:-true}
+      ALLOW_REGISTRATION: ${ALLOW_REGISTRATION:-true}
+      LOG_LEVEL: ${LOG_LEVEL:-info}
+      # Optional: KI-Texterkennung für Fotos (liest auch Handschrift).
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+    volumes:
+      - uploads:/data/uploads
+    ports:
+      - "${AISLO_PORT:-3000}:3000"
+
+  db:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: aislo
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD in .env setzen}
+      POSTGRES_DB: aislo
+    volumes:
+      - db-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U aislo -d aislo"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  # Nächtliche Sicherung von Datenbank und Fotos nach ./backups (14 Tage).
+  backup:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      PGHOST: db
+      PGUSER: aislo
+      PGDATABASE: aislo
+      PGPASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD in .env setzen}
+      TZ: ${TZ:-Europe/Berlin}
+      BACKUP_HOUR: ${BACKUP_HOUR:-3}
+      BACKUP_KEEP_DAYS: ${BACKUP_KEEP_DAYS:-14}
+    volumes:
+      - ./backups:/backups
+      - uploads:/uploads:ro
+      - ./scripts/backup.sh:/backup.sh:ro
+    entrypoint: ["/bin/sh", "/backup.sh"]
+
+volumes:
+  db-data:
+  uploads:

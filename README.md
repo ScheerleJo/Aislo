@@ -3,7 +3,7 @@
 Einkaufsliste für den Haushalt: Liste frei schreiben, Rezepte importieren, und im
 Laden in der Reihenfolge des Laufwegs der jeweiligen Filiale abhaken.
 
-**Stand:** Meilenstein 4: Text aus Fotos.
+**Stand:** Meilenstein 5: Einkaufen-Modus mit Laufweg pro Filiale, offline.
 
 **Einkaufsliste**
 - Freie Eingabe mit Mengen-Erkennung: „500g Hackfleisch“, „1,5 kg Kartoffeln“,
@@ -20,6 +20,21 @@ Laden in der Reihenfolge des Laufwegs der jeweiligen Filiale abhaken.
 - Rezeptsammlung mit Suche und Tags; Rezepte auch von Hand anlegen
 - Jeder Listeneintrag zeigt, für welches Rezept er ist; „Von der Liste nehmen“
   zieht genau den Anteil des Rezepts wieder ab
+
+**Einkaufen**
+- Filialen mit Vorlagen je Kette (Rewe, Edeka, Penny, Aldi/Lidl/Netto,
+  Kaufland, dm, Rossmann); Bereiche pro Filiale sortieren und ausblenden
+  („gibt's hier nicht“, z. B. Obst bei dm), Reihenfolge einer anderen
+  Filiale übernehmen
+- Einkaufen-Modus: Liste in Laufweg-Reihenfolge, große Zeilen, ein Tipp hakt ab
+- Lernt aus der Abhak-Reihenfolge (gleitender Mittelwert pro Produkt und
+  Filiale, nur Einkäufe ab 5 Artikeln); nach 3 Einkäufen dürfen Produkte in
+  den Bereich wandern, in dem sie in dieser Filiale wirklich liegen
+- Offline: Abhaken, Einkauf starten und abschließen landen in einem
+  Postausgang im Browser und werden in Reihenfolge übertragen, sobald wieder
+  Netz da ist; Liste, Filialen und Laufwege werden lokal gespeichert.
+  Die App bei fehlendem Netz *neu laden* geht erst mit Meilenstein 6
+  (Service Worker); eine bereits geöffnete App funktioniert im Funkloch.
 
 **Text aus Fotos**
 - Kochbuchseite, Screenshot oder Einkaufszettel fotografieren; die App erkennt,
@@ -144,6 +159,11 @@ EXPO_PUBLIC_API_URL=http://localhost:3000 npm run dev:app  # App auf :8081
 | `POST` | `/api/uploads` | Foto hochladen (multipart, Feld `image`, max. 15 MB), Text erkennen |
 | `GET` | `/api/uploads/:id` | Gespeichertes Foto (nur im eigenen Haushalt) |
 | `POST` | `/api/list/items/bulk` | Mehrere Einträge auf einmal (`{ texts }`) |
+| `GET` / `POST` | `/api/stores` | Filialen lesen / anlegen (`{ name, chain, copyFrom? }`) |
+| `PATCH` / `DELETE` | `/api/stores/:id` | Name oder Bereichs-Reihenfolge ändern / löschen |
+| `GET` | `/api/stores/:id/layout` | Bereiche und gelernte Produktpositionen der Filiale |
+| `POST` | `/api/trips` | Einkauf starten (`{ id, storeId }`, ID vom Gerät, idempotent) |
+| `POST` | `/api/trips/:id/finish` | Einkauf abschließen und Reihenfolge lernen (idempotent) |
 | `WS` | `/api/ws` | Meldet `list.changed`, sobald jemand im Haushalt etwas ändert |
 
 Die Anmeldung läuft über ein httpOnly-Session-Cookie. Native Apps können

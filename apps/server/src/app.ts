@@ -16,6 +16,7 @@ import { householdRoutes } from "./routes/households.js";
 import { listRoutes } from "./routes/list.js";
 import { recipeRoutes } from "./routes/recipes.js";
 import { MAX_UPLOAD_BYTES, uploadRoutes } from "./routes/uploads.js";
+import { storeRoutes } from "./routes/stores.js";
 import type { FetchOptions } from "./recipes/fetch.js";
 import { wsRoutes } from "./routes/ws.js";
 import { Realtime } from "./realtime.js";
@@ -64,6 +65,7 @@ export async function buildApp(
       await api.register(listRoutes(db, realtime));
       await api.register(recipeRoutes(db, config, realtime, extra.fetchOptions));
       await api.register(uploadRoutes(db, config));
+      await api.register(storeRoutes(db));
       await api.register(wsRoutes(db, config, realtime));
     },
     { prefix: "/api" },

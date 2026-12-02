@@ -1,6 +1,8 @@
 import type { HouseholdDto, MeResponse } from "@aislo/shared";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, ApiError } from "./api";
+import { resetOutbox } from "./outbox";
+import { abandonShopping } from "./stores";
 
 export const meKey = ["me"] as const;
 
@@ -39,8 +41,11 @@ export function useSessionMutation<TInput, TResult extends MeResponse | Househol
           prev ? { ...prev, household: result } : prev,
         );
       } else {
+        // Abgemeldet: alles Lokale löschen (gespeicherte Liste, Postausgang, Einkauf).
         client.setQueryData(meKey, null);
         client.removeQueries({ predicate: (q) => q.queryKey[0] !== meKey[0] });
+        resetOutbox();
+        abandonShopping();
       }
     },
   });

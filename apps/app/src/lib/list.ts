@@ -10,6 +10,7 @@ import {
 import { useMutation, useQuery, useQueryClient, type QueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import { api, websocketUrl } from "./api";
+import { flush } from "./outbox";
 import { uuid } from "./uuid";
 
 export const listKey = ["list"] as const;
@@ -144,7 +145,9 @@ export function useLiveSync(enabled: boolean): SyncStatus {
       socket.onopen = () => {
         attempt = 0;
         setStatus("live");
-        refresh(); // Änderungen nachholen, die während der Trennung passiert sind.
+        // Verbindung wieder da: Wartendes senden und Verpasstes nachholen.
+        void flush();
+        refresh();
       };
       socket.onmessage = (event) => {
         const message = JSON.parse(String(event.data)) as ServerEvent;
@@ -164,7 +167,22 @@ export function useLiveSync(enabled: boolean): SyncStatus {
         connect();
       }
     };
+    // Eine offene WebSocket-Verbindung merkt ein Funkloch erst spät; das
+    // offline-Ereignis des Browsers ist schneller.
+    const onOffline = () => {
+      setStatus("offline");
+      socket?.close();
+    };
+    const onOnline = () => {
+      attempt = 0;
+      if (!socket) connect();
+    };
+    const hasWindow = typeof window !== "undefined" && typeof window.addEventListener === "function";
     if (typeof document !== "undefined") document.addEventListener("visibilitychange", onVisible);
+    if (hasWindow) {
+      window.addEventListener("offline", onOffline);
+      window.addEventListener("online", onOnline);
+    }
     connect();
 
     return () => {
@@ -172,6 +190,10 @@ export function useLiveSync(enabled: boolean): SyncStatus {
       clearTimeout(timer);
       socket?.close();
       if (typeof document !== "undefined") document.removeEventListener("visibilitychange", onVisible);
+      if (hasWindow) {
+        window.removeEventListener("offline", onOffline);
+        window.removeEventListener("online", onOnline);
+      }
     };
   }, [enabled, client]);
 

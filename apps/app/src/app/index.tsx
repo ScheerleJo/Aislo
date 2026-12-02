@@ -8,7 +8,6 @@ import { ItemRow } from "../features/ItemRow";
 import { ApiError } from "../lib/api";
 import {
   useAddItem,
-  useClearChecked,
   useDeleteItem,
   useList,
   useLiveSync,
@@ -17,6 +16,8 @@ import {
   type SyncStatus,
 } from "../lib/list";
 import { useMe } from "../lib/session";
+import { applyOutbox, enqueue, useOutbox } from "../lib/outbox";
+import { useActiveTrip, useStores } from "../lib/stores";
 import { Body, Button, ErrorBanner, Loading, Screen } from "../ui/components";
 import { space, useTheme } from "../ui/theme";
 
@@ -58,11 +59,17 @@ export default function ListScreen() {
   const add = useAddItem();
   const update = useUpdateItem();
   const remove = useDeleteItem();
-  const clear = useClearChecked();
   const [editing, setEditing] = useState<ListItemDto | null>(null);
   const [showDone, setShowDone] = useState(false);
+  const outbox = useOutbox();
+  const activeTrip = useActiveTrip();
+  const stores = useStores();
+  const activeStore = stores.data?.find((s) => s.id === activeTrip?.storeId);
 
-  const items = list.data?.items ?? [];
+  // Abhaken läuft über den Postausgang: sofort sichtbar, auch ohne Netz.
+  const items = useMemo(() => applyOutbox(list.data?.items ?? [], outbox), [list.data, outbox]);
+  const toggle = (item: ListItemDto, checked: boolean) =>
+    enqueue({ kind: "check", itemId: item.id, checked, tripId: checked ? (activeTrip?.tripId ?? null) : null });
   const open = useMemo(() => groupByCategory(items.filter((i) => !i.checked)), [items]);
   const done = useMemo(
     () => items.filter((i) => i.checked).sort((a, b) => (b.checkedAt ?? "").localeCompare(a.checkedAt ?? "")),
@@ -73,7 +80,7 @@ export default function ListScreen() {
   if (me.data === null) return <Redirect href="/login" />;
   if (me.data && !me.data.household) return <Redirect href="/haushalt" />;
 
-  const mutationError = [add, update, remove, clear].find((m) => m.isError)?.error;
+  const mutationError = [add, update, remove].find((m) => m.isError)?.error;
   const errorMessage =
     mutationError instanceof ApiError
       ? `Das hat nicht geklappt: ${mutationError.message}`
@@ -91,7 +98,7 @@ export default function ListScreen() {
             {me.data?.household?.name} · {openCount} offen
           </Text>
         </View>
-        <SyncBadge status={sync} />
+        <SyncBadge status={sync === "live" && outbox.length > 0 ? "offline" : sync} />
         <Pressable
           accessibilityRole="button"
           aria-label="Rezepte"
@@ -111,6 +118,16 @@ export default function ListScreen() {
           <Text style={{ color: t.textMuted, fontSize: 22 }}>⚙</Text>
         </Pressable>
       </View>
+
+      <Button
+        title={activeTrip ? `Einkauf fortsetzen${activeStore ? ` (${activeStore.name})` : ""}` : "Einkaufen"}
+        onPress={() => router.push("/einkaufen")}
+      />
+      {outbox.length > 0 ? (
+        <Body muted>
+          {outbox.length} {outbox.length === 1 ? "Änderung wartet" : "Änderungen warten"} auf Verbindung.
+        </Body>
+      ) : null}
 
       <AddBar
         products={products.data ?? []}
@@ -138,7 +155,7 @@ export default function ListScreen() {
             <ItemRow
               key={item.id}
               item={item}
-              onToggle={() => update.mutate({ id: item.id, update: { checked: true } })}
+              onToggle={() => toggle(item, true)}
               onEdit={() => setEditing(item)}
             />
           ))}
@@ -157,7 +174,7 @@ export default function ListScreen() {
                 <ItemRow
                   key={item.id}
                   item={item}
-                  onToggle={() => update.mutate({ id: item.id, update: { checked: false } })}
+                  onToggle={() => toggle(item, false)}
                   onEdit={() => setEditing(item)}
                 />
               ))
@@ -165,8 +182,7 @@ export default function ListScreen() {
           <Button
             title="Erledigte entfernen"
             variant="link"
-            onPress={() => clear.mutate()}
-            loading={clear.isPending}
+            onPress={() => enqueue({ kind: "clear" })}
           />
         </View>
       ) : null}

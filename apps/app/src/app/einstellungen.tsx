@@ -87,6 +87,8 @@ export default function SettingsScreen() {
         ) : null}
       </Card>
 
+      <Button title="Filialen und Laufwege" variant="secondary" onPress={() => router.push("/filialen")} />
+
       <Button
         title="Abmelden"
         variant="link"

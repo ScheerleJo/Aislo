@@ -13,6 +13,7 @@ import { and, asc, desc, eq, inArray, isNotNull, isNull, sql } from "drizzle-orm
 import type { Db } from "./db/index.js";
 import { itemSources, listItems, products, recipes, users } from "./db/schema.js";
 import { ApiError } from "./errors.js";
+import { plausibleTime } from "./stores.js";
 
 export type Tx = Parameters<Parameters<Db["transaction"]>[0]>[0];
 type Executor = Db | Tx;
@@ -260,7 +261,7 @@ export async function addParsedItem(
       await tx.delete(itemSources).where(eq(itemSources.listItemId, done.id));
       await tx
         .update(listItems)
-        .set({ ...share, note: parsed.note, checkedAt: null, checkedBy: null, updatedAt: now })
+        .set({ ...share, note: parsed.note, checkedAt: null, checkedBy: null, checkedTripId: null, updatedAt: now })
         .where(eq(listItems.id, done.id));
       await recordSource(done.id);
       return { id: done.id, merged: false };
@@ -342,6 +343,8 @@ export async function removeRecipeShares(tx: Tx, householdId: string, recipeId: 
 
 export interface ItemUpdate {
   checked?: boolean;
+  checkedAt?: string;
+  tripId?: string;
   text?: string;
   note?: string | null;
   categoryId?: CategoryId;
@@ -366,11 +369,14 @@ export async function updateItem(
     if (update.checked !== undefined) {
       // Abhaken ist idempotent: doppelt abhaken ändert den Zeitpunkt nicht.
       if (update.checked && !item.checkedAt) {
-        set.checkedAt = new Date();
+        // Offline abgehakt: Zeitpunkt vom Gerät, damit die Reihenfolge stimmt.
+        set.checkedAt = plausibleTime(update.checkedAt);
         set.checkedBy = userId;
+        set.checkedTripId = update.tripId ?? null;
       } else if (!update.checked) {
         set.checkedAt = null;
         set.checkedBy = null;
+        set.checkedTripId = null;
       }
     }
     if (update.text !== undefined) {

@@ -4,6 +4,7 @@ import {
   boolean,
   doublePrecision,
   integer,
+  jsonb,
   pgEnum,
   pgTable,
   primaryKey,
@@ -149,6 +150,8 @@ export const listItems = pgTable(
     note: text("note"),
     checkedAt: timestamp("checked_at", { withTimezone: true }),
     checkedBy: uuid("checked_by").references(() => users.id, { onDelete: "set null" }),
+    /** Einkauf, in dem abgehakt wurde (Grundlage fürs Lernen der Reihenfolge). */
+    checkedTripId: uuid("checked_trip_id"),
     createdBy: uuid("created_by").references(() => users.id, { onDelete: "set null" }),
     createdAt: createdAt(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
@@ -241,4 +244,57 @@ export const uploads = pgTable(
     createdAt: createdAt(),
   },
   (t) => [index("uploads_household_idx").on(t.householdId)],
+);
+
+/** Konkrete Filiale, z. B. "Rewe Hauptstraße". */
+export const stores = pgTable(
+  "stores",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    householdId: uuid("household_id")
+      .notNull()
+      .references(() => households.id, { onDelete: "cascade" }),
+    name: text("name").notNull(),
+    chain: text("chain").notNull(),
+    /** Kategorien in Laufweg-Reihenfolge: [{ id, hidden }]. */
+    categories: jsonb("categories").$type<{ id: string; hidden: boolean }[]>().notNull(),
+    lastUsedAt: timestamp("last_used_at", { withTimezone: true }),
+    createdAt: createdAt(),
+  },
+  (t) => [index("stores_household_idx").on(t.householdId)],
+);
+
+/** Gelernte Position eines Produkts in einer Filiale (0 = vorne, 1 = hinten). */
+export const storeProductRanks = pgTable(
+  "store_product_ranks",
+  {
+    storeId: uuid("store_id")
+      .notNull()
+      .references(() => stores.id, { onDelete: "cascade" }),
+    productId: uuid("product_id")
+      .notNull()
+      .references(() => products.id, { onDelete: "cascade" }),
+    avgRank: doublePrecision("avg_rank").notNull(),
+    samples: integer("samples").notNull(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [primaryKey({ columns: [t.storeId, t.productId] })],
+);
+
+export const shoppingTrips = pgTable(
+  "shopping_trips",
+  {
+    /** Vom Gerät vergeben, damit ein Einkauf auch offline beginnen kann. */
+    id: uuid("id").primaryKey(),
+    householdId: uuid("household_id")
+      .notNull()
+      .references(() => households.id, { onDelete: "cascade" }),
+    storeId: uuid("store_id")
+      .notNull()
+      .references(() => stores.id, { onDelete: "cascade" }),
+    startedBy: uuid("started_by").references(() => users.id, { onDelete: "set null" }),
+    startedAt: timestamp("started_at", { withTimezone: true }).notNull(),
+    finishedAt: timestamp("finished_at", { withTimezone: true }),
+  },
+  (t) => [index("shopping_trips_household_idx").on(t.householdId)],
 );

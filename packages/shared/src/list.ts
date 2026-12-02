@@ -57,6 +57,10 @@ export const updateItemRequestSchema = z
     note: z.string().trim().max(200).nullable(),
     /** Korrigiert die Kategorie des Produkts für den ganzen Haushalt. */
     categoryId: categoryIdSchema,
+    /** Zeitpunkt des Abhakens auf dem Gerät (offline abgehakt, später übertragen). */
+    checkedAt: z.iso.datetime(),
+    /** Einkauf, in dem abgehakt wurde (für das Lernen der Reihenfolge). */
+    tripId: z.uuid(),
   })
   .partial()
   .refine((v) => Object.keys(v).length > 0, { error: "Keine Änderung angegeben." });
